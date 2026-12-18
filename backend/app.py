@@ -116,6 +116,16 @@ class SettingsReq(BaseModel):
     defaultRate: int = Field(..., ge=0)
 
 
+class UpdateUsernameReq(BaseModel):
+    username: str = Field(..., min_length=3, max_length=60)
+
+
+class ChangePasswordReq(BaseModel):
+    currentPassword: str = Field(..., min_length=1, max_length=100)
+    newPassword: str = Field(..., min_length=4, max_length=100)
+    confirmPassword: str = Field(..., min_length=4, max_length=100)
+
+
 # ===================== HELPERS =====================
 def now_ms() -> int:
     return int(time.time() * 1000)
@@ -816,6 +826,55 @@ def api_delete_menu_item(menu_id: str, shop: dict = Depends(get_current_shop)):
 
 
 # --- Settings & Reset ---
+@app.put("/api/account/username")
+def api_update_username(req: UpdateUsernameReq, shop: dict = Depends(get_current_shop)):
+    shop_id = shop["shopId"]
+    username = req.username.strip().lower()
+    if not username.replace("_", "").replace(".", "").replace("-", "").isalnum():
+        raise HTTPException(status_code=400, detail="Tên đăng nhập chỉ dùng chữ, số, dấu chấm hoặc gạch dưới.")
+
+    with get_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT Id FROM {tbl('Shops')} WHERE LOWER(Username) = ? AND Id <> ?",
+            (username, shop_id),
+        )
+        if cur.fetchone():
+            raise HTTPException(status_code=409, detail="Tên đăng nhập này đã có người sử dụng.")
+        cur.execute(
+            f"UPDATE {tbl('Shops')} SET Username = ? WHERE Id = ?",
+            (username, shop_id),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản quán")
+    return {"ok": True, "username": username}
+
+
+@app.put("/api/account/password")
+def api_change_password(req: ChangePasswordReq, shop: dict = Depends(get_current_shop)):
+    shop_id = shop["shopId"]
+    if req.newPassword != req.confirmPassword:
+        raise HTTPException(status_code=400, detail="Mật khẩu mới và mật khẩu xác nhận không khớp.")
+
+    with get_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT PasswordHash FROM {tbl('Shops')} WHERE Id = ?",
+            (shop_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản quán")
+        if not verify_password(req.currentPassword, row[0]):
+            raise HTTPException(status_code=400, detail="Mật khẩu hiện tại không đúng.")
+
+        cur.execute(
+            f"UPDATE {tbl('Shops')} SET PasswordHash = ? WHERE Id = ?",
+            (hash_password(req.newPassword), shop_id),
+        )
+    return {"ok": True}
+
+
 @app.put("/api/settings")
 def api_update_settings(req: SettingsReq, shop: dict = Depends(get_current_shop)):
     shop_id = shop["shopId"]
