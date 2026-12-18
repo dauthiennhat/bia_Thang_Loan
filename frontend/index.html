@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bi a Thắng Loan - Quản Lý Bàn &amp; Quầy Trà Sữa</title>
+  <!-- PWA Meta & Manifest -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#ea580c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bi a Thắng Loan" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            tiger: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              300: '#fdba74',
+              400: '#fb923c',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              800: '#9a3412',
+              900: '#7c2d12',
+              950: '#431407',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 50%, #fed7aa 100%);
+      min-height: 100vh;
+    }
+
+    .tiger-stripe-bg {
+      background-color: #ea580c;
+      background-image:
+        radial-gradient(ellipse at 20% 50%, rgba(251, 146, 60, 0.5) 0%, transparent 50%),
+        repeating-linear-gradient(
+          -25deg,
+          rgba(28, 25, 23, 0.16),
+          rgba(28, 25, 23, 0.16) 14px,
+          transparent 14px,
+          transparent 38px
+        );
+    }
+
+    .tiger-card-active {
+      background: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%);
+      border-color: #ea580c;
+      box-shadow: 0 10px 25px -5px rgba(234, 88, 12, 0.22), 0 8px 10px -6px rgba(234, 88, 12, 0.12);
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 1.4s ease-in-out infinite;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #ffedd5; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: #fb923c; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #ea580c; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-receipt-area, #print-receipt-area * { visibility: visible !important; }
+      #print-receipt-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        max-width: 380px !important;
+        margin: 0 auto !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #fff !important;
+        color: #000 !important;
+        padding: 16px !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="text-stone-900 antialiased">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================== MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ QUÁN ===================== -->
+  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border-2 border-tiger-400 overflow-hidden">
+      <div class="tiger-stripe-bg text-white p-6 text-center space-y-2">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-stone-950/90 border-2 border-amber-300 flex items-center justify-center shadow-lg">
+          <img src="/icons/icon.svg" alt="Logo Bi a Thắng Loan" class="w-12 h-12" />
+        </div>
+        <h1 class="text-2xl font-black tracking-tight">BI A &amp; TRÀ SỮA PRO</h1>
+        <p class="text-xs text-amber-100 font-medium">Quản lý bàn chơi, tính giờ &amp; quầy nước trực tuyến — Mỗi quán một tài khoản riêng</p>
+      </div>
+
+      <!-- Tabs Đăng nhập / Tạo quán mới -->
+      <div class="grid grid-cols-2 bg-orange-50 border-b border-orange-200 p-1.5 gap-1.5">
+        <button id="auth-tab-login" onclick="switchAuthMode('login')" class="py-2 rounded-xl text-sm font-black bg-stone-900 text-amber-300 shadow transition">
+          Đăng nhập
+        </button>
+        <button id="auth-tab-register" onclick="switchAuthMode('register')" class="py-2 rounded-xl text-sm font-bold text-stone-600 hover:bg-orange-100 transition">
+          Tạo quán mới
+        </button>
+      </div>
+
+      <!-- Form Đăng nhập -->
+      <form id="login-form" onsubmit="submitLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Tên đăng nhập</label>
+          <input id="login-username" type="text" required autocomplete="username" placeholder="VD: thangloan" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Mật khẩu</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-black text-sm shadow-lg transition">
+          Vào quản lý quán
+        </button>
+        <button type="button" onclick="quickDemoLogin()" class="w-full py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-tiger-900 font-bold text-xs transition border border-amber-300">
+          Dùng thử nhanh quán mẫu (thangloan / 123456)
+        </button>
+      </form>
+
+      <!-- Form Đăng ký quán mới -->
+      <form id="register-form" onsubmit="submitRegister(event)" class="hidden p-6 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Tên quán của bạn</label>
+          <input id="reg-shopname" type="text" required placeholder="VD: Bi a Hoàng Gia" class="w-full px-3.5 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Tên đăng nhập</label>
+            <input id="reg-username" type="text" required minlength="3" placeholder="vd: hoanggia" class="w-full px-3 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Mật khẩu</label>
+            <input id="reg-password" type="password" required minlength="4" placeholder="Tối thiểu 4 ký tự" class="w-full px-3 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Số điện thoại</label>
+            <input id="reg-phone" type="text" placeholder="09xx..." class="w-full px-3 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Giá giờ mặc định</label>
+            <input id="reg-rate" type="number" min="0" step="1000" value="60000" required class="w-full px-3 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-bold text-tiger-700 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Địa chỉ quán</label>
+          <input id="reg-address" type="text" placeholder="Số nhà, đường, quận/huyện..." class="w-full px-3 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-black text-sm shadow-lg transition">
+          Tạo quán &amp; Bắt đầu dùng ngay
+        </button>
+      </form>
+
+      <!-- Hướng dẫn cài thành App trên Auth Screen -->
+      <div class="px-6 pb-5 pt-1 text-center space-y-2">
+        <button id="auth-install-btn" onclick="triggerPwaInstall()" class="hidden w-full py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-300 text-xs font-bold transition flex items-center justify-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          Cài đặt thành App về điện thoại / máy tính
+        </button>
+        <p class="text-[11px] text-stone-400">Không cần cài SQL • Dữ liệu mỗi quán được tách riêng bảo mật</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== ỨNG DỤNG CHÍNH (SAU KHI ĐĂNG NHẬP) ===================== -->
+  <div id="app-shell" class="hidden">
+    <!-- HEADER THƯƠNG HIỆU -->
+    <header class="tiger-stripe-bg text-white shadow-lg sticky top-0 z-40">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <!-- Logo & Tên quán -->
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-stone-950/90 border-2 border-amber-300 flex items-center justify-center shadow-md shrink-0">
+            <svg viewBox="0 0 64 64" class="w-9 h-9" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Hổ Bi a Thắng Loan">
+              <path d="M12 22L8 10L22 16Z" fill="#f97316" stroke="#fde68a" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M52 22L56 10L42 16Z" fill="#f97316" stroke="#fde68a" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M12 30C12 18 20 12 32 12C44 12 52 18 52 30C52 44 43 54 32 54C21 54 12 44 12 30Z" fill="#fb923c" stroke="#1c1917" stroke-width="2.5"/>
+              <path d="M32 12V24M24 14L27 22M40 14L37 22" stroke="#1c1917" stroke-width="3" stroke-linecap="round"/>
+              <path d="M12 32H20M14 39L21 37M52 32H44M50 39L43 37" stroke="#1c1917" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M20 29L27 31L22 33Z" fill="#1c1917"/>
+              <path d="M44 29L37 31L42 33Z" fill="#1c1917"/>
+              <circle cx="24" cy="30.5" r="1.2" fill="#fef08a"/>
+              <circle cx="40" cy="30.5" r="1.2" fill="#fef08a"/>
+              <ellipse cx="32" cy="41" rx="9" ry="7" fill="#fff7ed"/>
+              <path d="M28 38H36L32 42.5L28 38Z" fill="#1c1917"/>
+              <path d="M32 42.5V46M27 45.5C29 47.5 31 46 32 46C33 46 35 47.5 37 45.5" stroke="#1c1917" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <h1 id="header-shop-name" class="text-xl sm:text-2xl font-black tracking-tight leading-none text-white drop-shadow">
+              BI A THẮNG LOAN
+            </h1>
+            <p class="text-xs sm:text-sm text-amber-100 font-medium mt-1 flex flex-wrap items-center gap-1.5">
+              <span id="header-username-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-950/50 text-[11px] font-bold text-amber-200">
+                @thangloan
+              </span>
+              <span id="db-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-950/60 border border-amber-300/30 text-[11px] font-bold text-amber-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>
+                Đang kết nối...
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Nút Cài App, Đồng hồ & Đăng xuất -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button id="btn-install-pwa" onclick="triggerPwaInstall()" class="hidden px-3 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-stone-950 font-black text-xs shadow transition flex items-center gap-1.5">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Cài App</span>
+          </button>
+          <div class="bg-stone-950/80 border border-amber-300/40 rounded-xl px-3 py-1.5 text-right">
+            <div id="live-clock" class="text-sm sm:text-base font-extrabold text-amber-300 tabular-nums leading-tight">--:--:--</div>
+            <div id="live-date" class="text-[10px] sm:text-xs text-stone-300 font-medium">--/--/----</div>
+          </div>
+          <button onclick="logout()" title="Đăng xuất / Đổi quán" class="px-3 py-2 rounded-xl bg-stone-950/75 hover:bg-stone-950 border border-white/20 text-white text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="log-out" class="w-4 h-4 text-amber-300"></i>
+            <span class="hidden sm:inline">Thoát</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- THANH ĐIỀU HƯỚNG TABS -->
+      <nav class="bg-stone-950/90 border-t border-white/10">
+        <div class="max-w-7xl mx-auto px-2 sm:px-6 flex overflow-x-auto no-scrollbar gap-1 py-1.5">
+          <button data-tab="tables" onclick="switchTab('tables')" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all bg-tiger-500 text-white shadow">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            <span>Quản lý Bàn</span>
+            <span id="badge-active-tables" class="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full bg-stone-950/40 text-amber-200 font-extrabold">0</span>
+          </button>
+          <button data-tab="menu" onclick="switchTab('menu')" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all text-stone-300 hover:text-white hover:bg-white/10">
+            <i data-lucide="cup-soda" class="w-4 h-4"></i>
+            <span>Quầy nước &amp; Menu</span>
+          </button>
+          <button data-tab="revenue" onclick="switchTab('revenue')" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all text-stone-300 hover:text-white hover:bg-white/10">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>Doanh thu &amp; Hóa đơn</span>
+          </button>
+          <button data-tab="settings" onclick="switchTab('settings')" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all text-stone-300 hover:text-white hover:bg-white/10">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+            <span>Cài đặt</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- NỘI DUNG CHÍNH -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5">
+
+      <!-- ===================== TAB 1: QUẢN LÝ BÀN ===================== -->
+      <section id="tab-tables" class="space-y-5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200 flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-tiger-100 text-tiger-600 flex items-center justify-center shrink-0">
+              <i data-lucide="play-circle" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-stone-500 uppercase">Đang chơi</p>
+              <p id="stat-playing-count" class="text-xl font-black text-tiger-600">0 bàn</p>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-200 flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-stone-500 uppercase">Bàn trống</p>
+              <p id="stat-empty-count" class="text-xl font-black text-emerald-600">0 bàn</p>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200 flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+              <i data-lucide="banknote" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-stone-500 uppercase">Tạm tính hiện tại</p>
+              <p id="stat-running-total" class="text-lg sm:text-xl font-black text-stone-900">0đ</p>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200 flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-stone-900 text-amber-400 flex items-center justify-center shrink-0">
+              <i data-lucide="wallet" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-stone-500 uppercase">Doanh thu hôm nay</p>
+              <p id="stat-today-revenue" class="text-lg sm:text-xl font-black text-tiger-700">0đ</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thanh công cụ lọc & thêm bàn -->
+        <div class="bg-white/90 backdrop-blur rounded-2xl p-3 shadow-sm border border-orange-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setTableFilter('all')" data-tfilter="all" class="tfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 text-white transition">Tất cả</button>
+            <button onclick="setTableFilter('playing')" data-tfilter="playing" class="tfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-orange-100 text-tiger-800 hover:bg-orange-200 transition">Đang chơi</button>
+            <button onclick="setTableFilter('empty')" data-tfilter="empty" class="tfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">Bàn trống</button>
+            <button onclick="setTableFilter('Lỗ')" data-tfilter="Lỗ" class="tfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-stone-100 text-stone-700 hover:bg-stone-200 transition">Bàn Lỗ</button>
+            <button onclick="setTableFilter('Phăng')" data-tfilter="Phăng" class="tfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-stone-100 text-stone-700 hover:bg-stone-200 transition">Bàn Phăng</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openTakeawayModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-600 text-stone-950 shadow-sm transition">
+              <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+              <span>Bán nước mang về</span>
+            </button>
+            <button onclick="openAddTableModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-tiger-600 hover:bg-tiger-700 text-white shadow-sm transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Thêm bàn</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="tables-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- ===================== TAB 2: QUẦY NƯỚC & MENU ===================== -->
+      <section id="tab-menu" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-orange-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-black text-stone-900 flex items-center gap-2">
+              <i data-lucide="cup-soda" class="w-6 h-6 text-tiger-600"></i>
+              Quầy Nước, Trà Sữa &amp; Đồ Ăn Vặt
+            </h2>
+            <p class="text-sm text-stone-500">Quản lý thực đơn và bán nước mang về không qua bàn bi-a.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openTakeawayModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-sm shadow transition">
+              <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+              Tạo đơn mang về
+            </button>
+            <button onclick="openMenuModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-bold text-sm shadow transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              Thêm món mới
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2" id="menu-category-filters">
+            <button onclick="setMenuFilter('all')" data-mfilter="all" class="mfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 text-white">Tất cả</button>
+            <button onclick="setMenuFilter('Trà sữa')" data-mfilter="Trà sữa" class="mfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-stone-700 border border-orange-200 hover:bg-orange-50">Trà sữa</button>
+            <button onclick="setMenuFilter('Nước giải khát')" data-mfilter="Nước giải khát" class="mfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-stone-700 border border-orange-200 hover:bg-orange-50">Nước giải khát</button>
+            <button onclick="setMenuFilter('Đồ ăn vặt')" data-mfilter="Đồ ăn vặt" class="mfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-stone-700 border border-orange-200 hover:bg-orange-50">Đồ ăn vặt</button>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="menu-search-input" type="text" oninput="renderMenuTab()" placeholder="Tìm món nước..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-orange-200 text-sm focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+          </div>
+        </div>
+
+        <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- ===================== TAB 3: DOANH THU & LỊCH SỬ ===================== -->
+      <section id="tab-revenue" class="hidden space-y-5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-stone-900 text-white rounded-2xl p-4 shadow-md border border-stone-800">
+            <p class="text-xs font-semibold text-amber-300 uppercase">Tổng doanh thu</p>
+            <p id="rev-total" class="text-2xl font-black mt-1">0đ</p>
+            <p id="rev-invoice-count" class="text-xs text-stone-400 mt-1">0 hóa đơn</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200">
+            <p class="text-xs font-semibold text-stone-500 uppercase">Tiền bàn bi-a</p>
+            <p id="rev-table-total" class="text-2xl font-black text-tiger-600 mt-1">0đ</p>
+            <p class="text-xs text-stone-400 mt-1">Tính theo giờ thực tế</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200">
+            <p class="text-xs font-semibold text-stone-500 uppercase">Tiền quầy nước</p>
+            <p id="rev-drink-total" class="text-2xl font-black text-amber-600 mt-1">0đ</p>
+            <p class="text-xs text-stone-400 mt-1">Tại bàn &amp; mang về</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200">
+            <p class="text-xs font-semibold text-stone-500 uppercase">Tổng giảm giá</p>
+            <p id="rev-discount-total" class="text-2xl font-black text-emerald-600 mt-1">0đ</p>
+            <p class="text-xs text-stone-400 mt-1">Khuyến mãi đã áp dụng</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs font-bold text-stone-600 uppercase">Lọc theo ngày:</label>
+            <input id="rev-date-filter" type="date" onchange="renderRevenueTab()" class="px-3 py-1.5 rounded-xl border border-orange-200 text-sm focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+            <button onclick="document.getElementById('rev-date-filter').value=''; renderRevenueTab();" class="px-3 py-1.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-tiger-800 text-xs font-bold transition">Tất cả ngày</button>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="rev-search-input" type="text" oninput="renderRevenueTab()" placeholder="Tìm mã HĐ, tên bàn..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-orange-200 text-sm focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-orange-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-stone-900 text-amber-200 text-xs uppercase">
+                <tr>
+                  <th class="px-4 py-3">Mã HĐ</th>
+                  <th class="px-4 py-3">Bàn / Loại</th>
+                  <th class="px-4 py-3">Thời gian</th>
+                  <th class="px-4 py-3 text-right">Tiền giờ</th>
+                  <th class="px-4 py-3 text-right">Tiền nước</th>
+                  <th class="px-4 py-3 text-right">Giảm giá</th>
+                  <th class="px-4 py-3 text-right">Tổng cộng</th>
+                  <th class="px-4 py-3 text-center">Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody id="revenue-table-body" class="divide-y divide-orange-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 4: CÀI ĐẶT ===================== -->
+      <section id="tab-settings" class="hidden max-w-2xl mx-auto space-y-5">
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-orange-200 space-y-5">
+          <div class="border-b border-orange-100 pb-3">
+            <h2 class="text-xl font-black text-stone-900 flex items-center gap-2">
+              <i data-lucide="settings" class="w-6 h-6 text-tiger-600"></i>
+              Cài đặt thông tin quán
+            </h2>
+            <p class="text-sm text-stone-500">Thông tin này hiển thị trên tiêu đề và hóa đơn in ra của riêng quán bạn.</p>
+          </div>
+
+          <form onsubmit="saveSettings(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-stone-700 uppercase mb-1">Tên quán</label>
+              <input id="set-shop-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-stone-700 uppercase mb-1">Số điện thoại</label>
+                <input id="set-shop-phone" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-stone-700 uppercase mb-1">Giá giờ mặc định (VNĐ/giờ)</label>
+                <input id="set-default-rate" type="number" min="0" step="1000" required class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-bold text-tiger-700" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-stone-700 uppercase mb-1">Địa chỉ quán</label>
+              <input id="set-shop-address" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+            </div>
+            <div class="pt-2 flex flex-wrap gap-3">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-bold text-sm shadow transition flex items-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                Lưu cài đặt
+              </button>
+              <button type="button" onclick="applyDefaultRateToAllEmpty()" class="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-tiger-900 font-bold text-sm transition">
+                Áp dụng giá mặc định cho bàn trống
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Cài đặt ứng dụng về điện thoại / máy tính (PWA) -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-orange-200 space-y-3">
+          <h3 class="text-base font-black text-stone-900 flex items-center gap-2">
+            <i data-lucide="smartphone" class="w-5 h-5 text-tiger-600"></i>
+            Cài đặt thành App (không cần tải qua kho ứng dụng)
+          </h3>
+          <p class="text-sm text-stone-600">
+            Trên <strong>Android / Chrome / Edge</strong>: bấm nút cài app bên dưới hoặc chọn <em>Cài đặt ứng dụng</em> trên thanh địa chỉ.
+            Trên <strong>iPhone / iPad (Safari)</strong>: bấm nút <em>Chia sẻ (Share)</em> → chọn <em>Thêm vào MH chính (Add to Home Screen)</em>.
+          </p>
+          <button onclick="triggerPwaInstall(true)" class="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-300 font-bold text-sm transition inline-flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Cài đặt ứng dụng ngay
+          </button>
+        </div>
+
+        <!-- Vùng quản lý dữ liệu -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-red-200 space-y-4">
+          <h3 class="text-base font-black text-red-700 flex items-center gap-2">
+            <i data-lucide="database" class="w-5 h-5"></i>
+            Quản lý dữ liệu quán
+          </h3>
+          <p id="settings-db-desc" class="text-sm text-stone-600">
+            Toàn bộ dữ liệu của tài khoản quán này được lưu bảo mật trên cơ sở dữ liệu máy chủ.
+          </p>
+          <div class="flex flex-wrap gap-3">
+            <button onclick="clearInvoicesOnly()" class="px-4 py-2.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-tiger-900 font-bold text-sm transition">
+              Xóa lịch sử hóa đơn
+            </button>
+            <button onclick="resetAllData()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition">
+              Khôi phục dữ liệu mẫu ban đầu
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== MODAL: CHI TIẾT BÀN / THÊM NƯỚC / CHỈNH GIÁ / THANH TOÁN ===================== -->
+  <div id="table-detail-modal" class="hidden fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col border-2 border-tiger-400">
+      <div class="tiger-stripe-bg text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="modal-table-title" class="text-xl font-black tracking-tight">Bàn 01</h3>
+          <p id="modal-table-subtitle" class="text-xs text-amber-100 font-medium">Đang chơi • Bắt đầu lúc --:--</p>
+        </div>
+        <button onclick="closeModal('table-detail-modal')" class="w-9 h-9 rounded-xl bg-stone-950/40 hover:bg-stone-950/70 flex items-center justify-center text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-orange-200">
+        <div class="lg:col-span-7 p-4 space-y-3 bg-orange-50/50">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-black text-stone-800 text-sm uppercase flex items-center gap-1.5">
+              <i data-lucide="cup-soda" class="w-4 h-4 text-tiger-600"></i>
+              Thêm nước / đồ ăn vào bàn
+            </h4>
+            <input id="modal-drink-search" type="text" oninput="renderModalDrinkList()" placeholder="Tìm món..." class="w-36 sm:w-44 px-2.5 py-1.5 rounded-lg border border-orange-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+          </div>
+
+          <div class="flex flex-wrap gap-1.5" id="modal-drink-cats">
+            <button onclick="setModalDrinkCat('all')" data-mdcat="all" class="mdcat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-stone-900 text-white">Tất cả</button>
+            <button onclick="setModalDrinkCat('Trà sữa')" data-mdcat="Trà sữa" class="mdcat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-stone-700 border border-orange-200">Trà sữa</button>
+            <button onclick="setModalDrinkCat('Nước giải khát')" data-mdcat="Nước giải khát" class="mdcat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-stone-700 border border-orange-200">Nước giải khát</button>
+            <button onclick="setModalDrinkCat('Đồ ăn vặt')" data-mdcat="Đồ ăn vặt" class="mdcat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-stone-700 border border-orange-200">Đồ ăn vặt</button>
+          </div>
+
+          <div id="modal-drink-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[340px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="lg:col-span-5 p-4 flex flex-col justify-between space-y-4 bg-white">
+          <div class="space-y-3">
+            <div class="bg-orange-50 rounded-2xl p-3 border border-orange-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-stone-600 uppercase">Đơn giá giờ (VNĐ/giờ)</span>
+                <span id="modal-elapsed-time" class="text-xs font-black text-tiger-700 bg-tiger-100 px-2 py-0.5 rounded-full tabular-nums">00:00:00</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="modal-rate-input" type="number" min="0" step="1000" class="flex-1 px-3 py-1.5 rounded-xl border border-orange-300 font-black text-tiger-700 text-sm focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+                <button onclick="saveTableRateFromModal()" class="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-300 text-xs font-bold transition whitespace-nowrap">
+                  Cập nhật giá
+                </button>
+              </div>
+              <div class="flex justify-between text-sm pt-1 border-t border-orange-200/70">
+                <span class="text-stone-600 font-medium">Tiền giờ tạm tính:</span>
+                <span id="modal-time-cost" class="font-black text-stone-900">0đ</span>
+              </div>
+            </div>
+
+            <div>
+              <h5 class="text-xs font-bold text-stone-600 uppercase mb-2 flex items-center justify-between">
+                <span>Nước / Món đã gọi</span>
+                <span id="modal-drink-cost" class="text-tiger-700 font-black">0đ</span>
+              </h5>
+              <div id="modal-order-items" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-orange-100">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-bold text-stone-500 uppercase mb-1">Giảm giá</label>
+                <input id="modal-discount-val" type="number" min="0" value="0" oninput="onDiscountInputChange()" class="w-full px-2.5 py-1.5 rounded-lg border border-orange-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-stone-500 uppercase mb-1">Loại</label>
+                <select id="modal-discount-type" onchange="onDiscountInputChange()" class="w-full px-2 py-1.5 rounded-lg border border-orange-200 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-tiger-500">
+                  <option value="vnd">VNĐ</option>
+                  <option value="percent">%</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <input id="modal-note-input" type="text" onchange="saveTableNote()" placeholder="Ghi chú bàn (vd: khách quen, VIP...)" class="w-full px-3 py-1.5 rounded-lg border border-orange-200 text-xs focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+            </div>
+          </div>
+
+          <div class="pt-3 border-t-2 border-dashed border-orange-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-stone-600 uppercase">Tổng thanh toán:</span>
+              <span id="modal-grand-total" class="text-2xl font-black text-tiger-600">0đ</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openTransferTableModal()" class="px-3 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-tiger-900 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                Chuyển bàn
+              </button>
+              <button onclick="openReceiptPreviewFromTable()" class="px-3 py-2.5 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-black text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-1.5">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+                Thanh toán &amp; In
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: CHỈNH SỬA GIÁ NHANH TRÊN BÀN ===================== -->
+  <div id="edit-rate-modal" class="hidden fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border-2 border-tiger-400 overflow-hidden">
+      <div class="tiger-stripe-bg text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-black text-base">Chỉnh sửa giá giờ - <span id="er-table-name"></span></h3>
+        <button onclick="closeModal('edit-rate-modal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitQuickRateEdit(event)" class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Đơn giá mới (VNĐ/giờ)</label>
+          <input id="er-rate-input" type="number" min="0" step="1000" required class="w-full px-3.5 py-2.5 rounded-xl border-2 border-orange-300 text-lg font-black text-tiger-700 focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" onclick="document.getElementById('er-rate-input').value=40000" class="px-2.5 py-1 rounded-lg bg-orange-100 text-tiger-800 text-xs font-bold">40k</button>
+            <button type="button" onclick="document.getElementById('er-rate-input').value=50000" class="px-2.5 py-1 rounded-lg bg-orange-100 text-tiger-800 text-xs font-bold">50k</button>
+            <button type="button" onclick="document.getElementById('er-rate-input').value=60000" class="px-2.5 py-1 rounded-lg bg-orange-100 text-tiger-800 text-xs font-bold">60k</button>
+            <button type="button" onclick="document.getElementById('er-rate-input').value=80000" class="px-2.5 py-1 rounded-lg bg-orange-100 text-tiger-800 text-xs font-bold">80k</button>
+            <button type="button" onclick="document.getElementById('er-rate-input').value=100000" class="px-2.5 py-1 rounded-lg bg-orange-100 text-tiger-800 text-xs font-bold">100k</button>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('edit-rate-modal')" class="px-4 py-2 rounded-xl bg-stone-100 font-bold text-sm text-stone-700">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-tiger-600 hover:bg-tiger-700 font-bold text-sm text-white shadow">Lưu giá mới</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: CHUYỂN BÀN ===================== -->
+  <div id="transfer-table-modal" class="hidden fixed inset-0 z-[60] bg-stone-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border-2 border-amber-400 overflow-hidden">
+      <div class="bg-stone-900 text-amber-300 px-4 py-3 flex items-center justify-between">
+        <h3 class="font-black text-base flex items-center gap-2">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Chuyển bàn
+        </h3>
+        <button onclick="closeModal('transfer-table-modal')" class="text-stone-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4 space-y-3">
+        <p class="text-sm text-stone-600">Chọn bàn trống muốn chuyển <strong id="tf-source-name" class="text-tiger-700"></strong> sang:</p>
+        <div id="tf-target-list" class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: THÊM BÀN MỚI ===================== -->
+  <div id="add-table-modal" class="hidden fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border-2 border-tiger-400 overflow-hidden">
+      <div class="tiger-stripe-bg text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-black text-base">Thêm bàn bi-a mới</h3>
+        <button onclick="closeModal('add-table-modal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitAddTable(event)" class="p-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Tên bàn</label>
+          <input id="nt-name" type="text" required placeholder="VD: Bàn 09, Bàn VIP 2..." class="w-full px-3 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Loại bàn</label>
+            <select id="nt-type" class="w-full px-3 py-2 rounded-xl border border-orange-200 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-tiger-500">
+              <option value="Lỗ">Bàn Lỗ (Pool)</option>
+              <option value="Phăng">Bàn Phăng (Libre)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Giá giờ (VNĐ)</label>
+            <input id="nt-rate" type="number" min="0" step="1000" required class="w-full px-3 py-2 rounded-xl border border-orange-200 font-bold text-tiger-700 focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('add-table-modal')" class="px-4 py-2 rounded-xl bg-stone-100 font-bold text-sm text-stone-700">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-tiger-600 hover:bg-tiger-700 font-bold text-sm text-white shadow">Thêm bàn</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: THÊM/SỬA MÓN MENU ===================== -->
+  <div id="menu-item-modal" class="hidden fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border-2 border-tiger-400 overflow-hidden">
+      <div class="tiger-stripe-bg text-white px-4 py-3 flex items-center justify-between">
+        <h3 id="mi-modal-title" class="font-black text-base">Thêm món mới</h3>
+        <button onclick="closeModal('menu-item-modal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitMenuItem(event)" class="p-4 space-y-3">
+        <input id="mi-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Tên món</label>
+          <input id="mi-name" type="text" required placeholder="VD: Trà sữa kem trứng..." class="w-full px-3 py-2 rounded-xl border border-orange-200 focus:outline-none focus:ring-2 focus:ring-tiger-500 font-semibold" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Danh mục</label>
+            <select id="mi-category" class="w-full px-3 py-2 rounded-xl border border-orange-200 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-tiger-500">
+              <option value="Trà sữa">Trà sữa</option>
+              <option value="Nước giải khát">Nước giải khát</option>
+              <option value="Đồ ăn vặt">Đồ ăn vặt</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Giá bán (VNĐ)</label>
+            <input id="mi-price" type="number" min="0" step="1000" required class="w-full px-3 py-2 rounded-xl border border-orange-200 font-bold text-tiger-700 focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-600 uppercase mb-1">Biểu tượng (Emoji)</label>
+          <input id="mi-icon" type="text" maxlength="4" placeholder="🧋" class="w-full px-3 py-2 rounded-xl border border-orange-200 text-lg focus:outline-none focus:ring-2 focus:ring-tiger-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('menu-item-modal')" class="px-4 py-2 rounded-xl bg-stone-100 font-bold text-sm text-stone-700">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-tiger-600 hover:bg-tiger-700 font-bold text-sm text-white shadow">Lưu món</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: BÁN NƯỚC MANG VỀ ===================== -->
+  <div id="takeaway-modal" class="hidden fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl border-2 border-amber-400 overflow-hidden flex flex-col">
+      <div class="bg-stone-900 text-amber-300 px-5 py-3.5 flex items-center justify-between shrink-0">
+        <h3 class="font-black text-lg flex items-center gap-2">
+          <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+          Bán nước / Trà sữa mang về
+        </h3>
+        <button onclick="closeModal('takeaway-modal')" class="text-stone-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-orange-200">
+        <div class="md:col-span-7 p-4 bg-orange-50/50">
+          <div id="takeaway-drink-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+        <div class="md:col-span-5 p-4 flex flex-col justify-between bg-white space-y-4">
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold text-stone-500 uppercase">Giỏ hàng mang về</h4>
+            <div id="takeaway-cart-items" class="space-y-1.5 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+          <div class="pt-3 border-t-2 border-dashed border-orange-200 space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="text-sm font-bold text-stone-600">Tổng tiền:</span>
+              <span id="takeaway-total" class="text-2xl font-black text-tiger-600">0đ</span>
+            </div>
+            <button onclick="checkoutTakeaway()" class="w-full py-3 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-black text-sm shadow transition">
+              Thanh toán &amp; In hóa đơn mang về
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: XEM TRƯỚC & IN HÓA ĐƠN ===================== -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-[70] bg-stone-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-stone-100 w-full max-w-md max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div class="flex-1 overflow-y-auto p-4">
+        <div id="print-receipt-area" class="bg-white rounded-2xl p-5 shadow-sm border border-stone-200 text-stone-900 font-mono text-xs sm:text-sm"></div>
+      </div>
+      <div class="no-print bg-white border-t border-stone-200 px-4 py-3 flex items-center justify-between gap-2">
+        <button onclick="closeModal('receipt-modal')" class="px-4 py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 font-bold text-sm transition">
+          Đóng
+        </button>
+        <div class="flex gap-2">
+          <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-300 font-bold text-sm transition flex items-center gap-1.5">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            In HĐ
+          </button>
+          <button id="btn-confirm-checkout" onclick="confirmCheckout()" class="px-4 py-2.5 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-black text-sm shadow transition flex items-center gap-1.5 disabled:opacity-50">
+            <i data-lucide="check-circle" class="w-4 h-4"></i>
+            Hoàn tất
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== TRẠNG THÁI, AUTH & PWA =====================
+    const TOKEN_KEY = 'btl_auth_token_v2';
+    let authToken = localStorage.getItem(TOKEN_KEY) || '';
+    let currentShop = null;
+    let deferredInstallPrompt = null;
+
+    let state = {
+      settings: { shopName: 'BI A THẮNG LOAN', phone: '', address: '', defaultRate: 60000 },
+      tables: [],
+      menu: [],
+      invoices: []
+    };
+
+    let currentTableFilter = 'all';
+    let currentMenuFilter = 'all';
+    let currentModalDrinkCat = 'all';
+    let activeTableId = null;
+    let editRateTableId = null;
+    let takeawayCart = [];
+    let pendingInvoice = null;
+    let discountSyncTimer = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function apiRequest(url, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+      const res = await fetch(url, { ...options, headers, credentials: 'same-origin' });
+      const text = await res.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = { detail: text };
+      }
+      if (res.status === 401 && !url.startsWith('/api/auth/login') && !url.startsWith('/api/auth/register')) {
+        handleLoggedOut();
+      }
+      if (!res.ok) {
+        const msg = (data && data.detail) ? data.detail : `Lỗi máy chủ (${res.status})`;
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    // ===================== PWA SERVICE WORKER & CÀI ĐẶT =====================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('btn-install-pwa')?.classList.remove('hidden');
+      document.getElementById('auth-install-btn')?.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      document.getElementById('btn-install-pwa')?.classList.add('hidden');
+      document.getElementById('auth-install-btn')?.classList.add('hidden');
+      showToast('Đã cài đặt app lên thiết bị!');
+    });
+
+    async function triggerPwaInstall(showHintIfUnavailable = false) {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+        }
+        return;
+      }
+      if (showHintIfUnavailable) {
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        if (isIOS) {
+          showToast('Trên iPhone/iPad: bấm nút Chia sẻ ở Safari → "Thêm vào MH chính".', 'info');
+        } else {
+          showToast('Trên Chrome/Edge: bấm biểu tượng Cài đặt (⊕) ở góc phải thanh địa chỉ.', 'info');
+        }
+      }
+    }
+
+    // ===================== AUTH UI & LOGIC =====================
+    function switchAuthMode(mode) {
+      const isLogin = mode === 'login';
+      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('register-form').classList.toggle('hidden', isLogin);
+      document.getElementById('auth-tab-login').className = isLogin
+        ? 'py-2 rounded-xl text-sm font-black bg-stone-900 text-amber-300 shadow transition'
+        : 'py-2 rounded-xl text-sm font-bold text-stone-600 hover:bg-orange-100 transition';
+      document.getElementById('auth-tab-register').className = !isLogin
+        ? 'py-2 rounded-xl text-sm font-black bg-stone-900 text-amber-300 shadow transition'
+        : 'py-2 rounded-xl text-sm font-bold text-stone-600 hover:bg-orange-100 transition';
+    }
+
+    function enterApp(payload) {
+      authToken = payload.token || authToken;
+      if (authToken) localStorage.setItem(TOKEN_KEY, authToken);
+      currentShop = payload.shop;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('header-username-badge').textContent = `@${currentShop.username}`;
+      applyNewState(payload.state);
+      checkDbStatus();
+    }
+
+    function handleLoggedOut() {
+      authToken = '';
+      currentShop = null;
+      localStorage.removeItem(TOKEN_KEY);
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    async function submitLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      try {
+        const res = await apiRequest('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password }),
+        });
+        enterApp(res);
+        showToast(`Chào mừng ${res.state.settings.shopName}!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function quickDemoLogin() {
+      document.getElementById('login-username').value = 'thangloan';
+      document.getElementById('login-password').value = '123456';
+      try {
+        const res = await apiRequest('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username: 'thangloan', password: '123456' }),
+        });
+        enterApp(res);
+        showToast('Đã đăng nhập quán mẫu Bi a Thắng Loan!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function submitRegister(e) {
+      e.preventDefault();
+      const payload = {
+        shopName: document.getElementById('reg-shopname').value.trim(),
+        username: document.getElementById('reg-username').value.trim(),
+        password: document.getElementById('reg-password').value,
+        phone: document.getElementById('reg-phone').value.trim(),
+        defaultRate: Number(document.getElementById('reg-rate').value) || 60000,
+        address: document.getElementById('reg-address').value.trim(),
+      };
+      try {
+        const res = await apiRequest('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        enterApp(res);
+        showToast(`Đã tạo quán "${payload.shopName}" thành công!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function logout() {
+      try {
+        await apiRequest('/api/auth/logout', { method: 'POST' });
+      } catch {}
+      handleLoggedOut();
+      showToast('Đã đăng xuất.', 'info');
+    }
+
+    async function checkDbStatus() {
+      const badge = document.getElementById('db-status-badge');
+      const desc = document.getElementById('settings-db-desc');
+      try {
+        const h = await apiRequest('/api/health');
+        const label = h.engine === 'mssql' ? `SQL Server: ${h.database}` : `Cloud DB: ${h.database}`;
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-950/60 border border-emerald-400/50 text-[11px] font-bold text-emerald-300';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(label)}`;
+        if (desc) {
+          desc.textContent = `Dữ liệu quán đang được lưu an toàn trên ${h.server} (${h.database}).`;
+        }
+      } catch {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/80 border border-red-400/60 text-[11px] font-bold text-red-200';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>Mất kết nối DB`;
+      }
+    }
+
+    function applyNewState(newState) {
+      state = newState;
+      document.getElementById('header-shop-name').textContent = state.settings.shopName;
+      renderCurrentViews();
+    }
+
+    function renderCurrentViews() {
+      renderTables();
+      if (!document.getElementById('tab-menu').classList.contains('hidden')) renderMenuTab();
+      if (!document.getElementById('tab-revenue').classList.contains('hidden')) renderRevenueTab();
+      if (!document.getElementById('tab-settings').classList.contains('hidden')) renderSettingsTab();
+      if (activeTableId && !document.getElementById('table-detail-modal').classList.contains('hidden')) {
+        renderModalOrderItems();
+        updateModalTotals();
+      }
+      lucide.createIcons();
+    }
+
+    // ===================== TIỆN ÍCH ĐỊNH DẠNG =====================
+    function formatVND(amount) {
+      return new Intl.NumberFormat('vi-VN').format(Math.round(amount || 0)) + 'đ';
+    }
+
+    function formatTimeHM(ts) {
+      if (!ts) return '--:--';
+      return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatDateTime(ts) {
+      if (!ts) return '--';
+      return new Date(ts).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function formatDurationHMS(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-stone-900 text-amber-300 border-amber-400',
+        error: 'bg-red-600 text-white border-red-300',
+        info: 'bg-tiger-600 text-white border-orange-200'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-sm font-bold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.success}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function calcTableBill(table) {
+      if (table.status !== 'playing' || !table.startTime) {
+        return { elapsedMs: 0, durationMinutes: 0, timeCost: 0, drinkCost: 0, discount: 0, total: 0 };
+      }
+      const elapsedMs = Math.max(0, Date.now() - table.startTime);
+      const durationMinutes = Math.max(1, Math.ceil(elapsedMs / 60000));
+      const rawTimeCost = (elapsedMs / 3600000) * table.rate;
+      const timeCost = Math.round(rawTimeCost / 1000) * 1000;
+      const drinkCost = (table.orders || []).reduce((sum, item) => sum + item.price * item.qty, 0);
+      const subTotal = timeCost + drinkCost;
+      let discount = 0;
+      const dVal = Number(table.discountVal || 0);
+      if (table.discountType === 'percent') {
+        discount = Math.round((subTotal * Math.min(100, dVal)) / 100 / 1000) * 1000;
+      } else {
+        discount = Math.min(subTotal, dVal);
+      }
+      return { elapsedMs, durationMinutes, timeCost, drinkCost, discount, total: Math.max(0, subTotal - discount) };
+    }
+
+    function isSameDay(ts, dateStr) {
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === dateStr;
+    }
+
+    function getTodayDateStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // ===================== ĐIỀU HƯỚNG TAB =====================
+    function switchTab(tabName) {
+      ['tables', 'menu', 'revenue', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all bg-tiger-500 text-white shadow'
+          : 'tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all text-stone-300 hover:text-white hover:bg-white/10';
+      });
+      if (tabName === 'menu') renderMenuTab();
+      if (tabName === 'revenue') renderRevenueTab();
+      if (tabName === 'settings') renderSettingsTab();
+      if (tabName === 'tables') renderTables();
+      lucide.createIcons();
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      if (id === 'table-detail-modal') activeTableId = null;
+    }
+
+    // ===================== RENDER TAB 1: QUẢN LÝ BÀN =====================
+    function setTableFilter(f) {
+      currentTableFilter = f;
+      document.querySelectorAll('.tfilter-btn').forEach(btn => {
+        const active = btn.dataset.tfilter === f;
+        btn.className = active
+          ? 'tfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 text-white transition'
+          : 'tfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-orange-100/70 text-stone-700 hover:bg-orange-200 transition';
+      });
+      renderTables();
+    }
+
+    function renderTables() {
+      const grid = document.getElementById('tables-grid');
+      const playingTables = state.tables.filter(t => t.status === 'playing');
+      const emptyTables = state.tables.filter(t => t.status === 'empty');
+      const runningTotal = playingTables.reduce((sum, t) => sum + calcTableBill(t).total, 0);
+      const todayStr = getTodayDateStr();
+      const todayRev = state.invoices.filter(inv => isSameDay(inv.endTime, todayStr)).reduce((s, i) => s + i.total, 0);
+
+      document.getElementById('badge-active-tables').textContent = playingTables.length;
+      document.getElementById('stat-playing-count').textContent = `${playingTables.length} bàn`;
+      document.getElementById('stat-empty-count').textContent = `${emptyTables.length} bàn`;
+      document.getElementById('stat-running-total').textContent = formatVND(runningTotal);
+      document.getElementById('stat-today-revenue').textContent = formatVND(todayRev);
+
+      const filtered = state.tables.filter(t => {
+        if (currentTableFilter === 'all') return true;
+        if (currentTableFilter === 'playing') return t.status === 'playing';
+        if (currentTableFilter === 'empty') return t.status === 'empty';
+        return t.type === currentTableFilter;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-10 text-center text-stone-500 font-semibold border border-orange-200">Không có bàn nào phù hợp bộ lọc.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(table => {
+        const isPlaying = table.status === 'playing';
+        const bill = calcTableBill(table);
+        const drinkQty = (table.orders || []).reduce((s, i) => s + i.qty, 0);
+
+        return `
+          <div class="rounded-3xl border-2 p-4 flex flex-col justify-between transition-all ${isPlaying ? 'tiger-card-active' : 'bg-white border-emerald-200 hover:border-emerald-400 shadow-sm'}">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-lg font-black text-stone-900">${escapeHtml(table.name)}</h3>
+                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${table.type === 'Lỗ' ? 'bg-stone-900 text-amber-300' : 'bg-amber-100 text-tiger-900'}">${escapeHtml(table.type)}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1">
+                    <span class="text-xs font-bold text-stone-600">${formatVND(table.rate)}/giờ</span>
+                    <button onclick="openEditRateModal('${escapeHtml(table.id)}')" title="Chỉnh sửa giá giờ" class="px-1.5 py-0.5 rounded-md bg-orange-100 hover:bg-orange-200 text-tiger-700 text-[11px] font-bold transition flex items-center gap-0.5">
+                      <i data-lucide="pencil" class="w-3 h-3"></i> Sửa giá
+                    </button>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase flex items-center gap-1 ${isPlaying ? 'bg-tiger-600 text-white' : 'bg-emerald-100 text-emerald-700'}">
+                  ${isPlaying ? '<span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse-dot"></span>Đang chơi' : 'Trống'}
+                </span>
+              </div>
+
+              ${isPlaying ? `
+                <div class="mt-4 bg-white/90 rounded-2xl p-3 border border-orange-200 space-y-2">
+                  <div class="flex items-center justify-between text-xs text-stone-500 font-semibold">
+                    <span>Giờ vào: <strong class="text-stone-800">${formatTimeHM(table.startTime)}</strong></span>
+                    <span data-timer="${escapeHtml(table.id)}" class="font-black text-tiger-600 text-sm tabular-nums">${formatDurationHMS(bill.elapsedMs)}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-stone-600">Tiền giờ: <strong data-tcost="${escapeHtml(table.id)}">${formatVND(bill.timeCost)}</strong></span>
+                    <span class="text-stone-600">Nước (${drinkQty}): <strong>${formatVND(bill.drinkCost)}</strong></span>
+                  </div>
+                  <div class="pt-1.5 border-t border-orange-100 flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase text-stone-500">Tạm tính:</span>
+                    <span data-ttotal="${escapeHtml(table.id)}" class="text-lg font-black text-tiger-600">${formatVND(bill.total)}</span>
+                  </div>
+                </div>
+              ` : `
+                <div class="mt-4 py-6 rounded-2xl bg-emerald-50/70 border border-dashed border-emerald-200 text-center">
+                  <p class="text-xs font-semibold text-emerald-700">Sẵn sàng đón khách</p>
+                  <button onclick="deleteTable('${escapeHtml(table.id)}')" class="mt-2 text-[11px] text-stone-400 hover:text-red-600 font-semibold underline">Xóa bàn</button>
+                </div>
+              `}
+            </div>
+
+            <div class="mt-4">
+              ${isPlaying ? `
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="openTableDetail('${escapeHtml(table.id)}')" class="py-2.5 px-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-300 font-bold text-xs shadow transition flex items-center justify-center gap-1">
+                    <i data-lucide="cup-soda" class="w-4 h-4"></i> Thêm nước
+                  </button>
+                  <button onclick="openTableDetail('${escapeHtml(table.id)}')" class="py-2.5 px-3 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-bold text-xs shadow transition flex items-center justify-center gap-1">
+                    <i data-lucide="receipt" class="w-4 h-4"></i> Tính tiền
+                  </button>
+                </div>
+              ` : `
+                <button onclick="startTable('${escapeHtml(table.id)}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="play" class="w-4 h-4"></i> Bắt đầu chơi
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    async function startTable(id) {
+      const table = state.tables.find(t => t.id === id);
+      if (!table) return;
+      try {
+        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(id)}/start`, { method: 'POST' });
+        applyNewState(nextState);
+        showToast(`Đã bắt đầu tính giờ cho ${table.name}!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function deleteTable(id) {
+      const table = state.tables.find(t => t.id === id);
+      if (!table || table.status === 'playing') return showToast('Không thể xóa bàn đang chơi!', 'error');
+      try {
+        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        applyNewState(nextState);
+        showToast(`Đã xóa ${table.name}.`, 'info');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openAddTableModal() {
+      document.getElementById('nt-name').value = `Bàn ${String(state.tables.length + 1).padStart(2, '0')}`;
+      document.getElementById('nt-rate').value = state.settings.defaultRate;
+      openModal('add-table-modal');
+    }
+
+    async function submitAddTable(e) {
+      e.preventDefault();
+      const name = document.getElementById('nt-name').value.trim();
+      const type = document.getElementById('nt-type').value;
+      const rate = Number(document.getElementById('nt-rate').value) || state.settings.defaultRate;
+      try {
+        const nextState = await apiRequest('/api/tables', { method: 'POST', body: JSON.stringify({ name, type, rate }) });
+        applyNewState(nextState);
+        closeModal('add-table-modal');
+        showToast(`Đã thêm ${name}!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openEditRateModal(tableId) {
+      const table = state.tables.find(t => t.id === tableId);
+      if (!table) return;
+      editRateTableId = tableId;
+      document.getElementById('er-table-name').textContent = table.name;
+      document.getElementById('er-rate-input').value = table.rate;
+      openModal('edit-rate-modal');
+    }
+
+    async function submitQuickRateEdit(e) {
+      e.preventDefault();
+      const table = state.tables.find(t => t.id === editRateTableId);
+      if (!table) return;
+      const rate = Math.max(0, Number(document.getElementById('er-rate-input').value) || 0);
+      try {
+        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(editRateTableId)}/rate`, {
+          method: 'PATCH',
+          body: JSON.stringify({ rate }),
+        });
+        applyNewState(nextState);
+        closeModal('edit-rate-modal');
+        showToast(`Đã cập nhật giá ${table.name}: ${formatVND(rate)}/giờ`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openTableDetail(tableId) {
+      const table = state.tables.find(t => t.id === tableId);
+      if (!table) return;
+      activeTableId = tableId;
+      document.getElementById('modal-table-title').textContent = `${table.name} (${table.type})`;
+      document.getElementById('modal-table-subtitle').textContent = `Đang chơi • Giờ vào: ${formatTimeHM(table.startTime)}`;
+      document.getElementById('modal-rate-input').value = table.rate;
+      document.getElementById('modal-discount-val').value = table.discountVal || 0;
+      document.getElementById('modal-discount-type').value = table.discountType || 'vnd';
+      document.getElementById('modal-note-input').value = table.note || '';
+      renderModalDrinkList();
+      renderModalOrderItems();
+      updateModalTotals();
+      openModal('table-detail-modal');
+    }
+
+    function setModalDrinkCat(cat) {
+      currentModalDrinkCat = cat;
+      document.querySelectorAll('.mdcat-btn').forEach(btn => {
+        const active = btn.dataset.mdcat === cat;
+        btn.className = active
+          ? 'mdcat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-stone-900 text-white'
+          : 'mdcat-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-stone-700 border border-orange-200';
+      });
+      renderModalDrinkList();
+    }
+
+    function renderModalDrinkList() {
+      const q = (document.getElementById('modal-drink-search').value || '').toLowerCase();
+      const list = state.menu.filter(m => {
+        const matchCat = currentModalDrinkCat === 'all' || m.category === currentModalDrinkCat;
+        const matchQ = m.name.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      document.getElementById('modal-drink-list').innerHTML = list.map(m => `
+        <button onclick="addDrinkToTable('${escapeHtml(m.id)}')" class="bg-white hover:bg-orange-100 border border-orange-200 hover:border-tiger-500 rounded-2xl p-2.5 text-left transition flex flex-col justify-between shadow-sm">
+          <div class="text-xl mb-1">${escapeHtml(m.icon || '🥤')}</div>
+          <div class="text-xs font-bold text-stone-800 line-clamp-2 leading-tight">${escapeHtml(m.name)}</div>
+          <div class="text-xs font-black text-tiger-600 mt-1">${formatVND(m.price)}</div>
+        </button>
+      `).join('');
+    }
+
+    async function addDrinkToTable(menuId) {
+      if (!activeTableId) return;
+      try {
+        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(activeTableId)}/orders`, {
+          method: 'POST',
+          body: JSON.stringify({ menuId }),
+        });
+        applyNewState(nextState);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function changeOrderQty(menuId, delta) {
+      if (!activeTableId) return;
+      try {
+        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(activeTableId)}/orders/${encodeURIComponent(menuId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ delta }),
+        });
+        applyNewState(nextState);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderModalOrderItems() {
+      const table = state.tables.find(t => t.id === activeTableId);
+      const container = document.getElementById('modal-order-items');
+      if (!table || !table.orders.length) {
+        container.innerHTML = `<div class="text-xs text-stone-400 italic py-4 text-center border border-dashed border-orange-200 rounded-xl">Chưa gọi món nào. Chạm vào món bên trái để thêm.</div>`;
+        return;
+      }
+      container.innerHTML = table.orders.map(o => `
+        <div class="flex items-center justify-between gap-2 bg-orange-50/70 border border-orange-200 rounded-xl px-2.5 py-1.5">
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-stone-800 truncate">${escapeHtml(o.name)}</div>
+            <div class="text-[11px] font-semibold text-tiger-700">${formatVND(o.price)} x ${o.qty} = ${formatVND(o.price * o.qty)}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="changeOrderQty('${escapeHtml(o.id)}', -1)" class="w-6 h-6 rounded-lg bg-white border border-orange-300 font-black text-stone-700 hover:bg-red-50">-</button>
+            <span class="w-5 text-center text-xs font-black">${o.qty}</span>
+            <button onclick="changeOrderQty('${escapeHtml(o.id)}', 1)" class="w-6 h-6 rounded-lg bg-tiger-600 text-white font-black hover:bg-tiger-700">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function saveTableRateFromModal() {
+      const table = state.tables.find(t => t.id === activeTableId);
+      if (!table) return;
+      const rate = Math.max(0, Number(document.getElementById('modal-rate-input').value) || 0);
+      try {
+        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(activeTableId)}/rate`, {
+          method: 'PATCH',
+          body: JSON.stringify({ rate }),
+        });
+        applyNewState(nextState);
+        showToast(`Đã cập nhật giá ${table.name}: ${formatVND(rate)}/giờ`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function syncTableMeta(tableId, payload) {
+      try {
+        await apiRequest(`/api/tables/${encodeURIComponent(tableId)}/meta`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function saveTableNote() {
+      const table = state.tables.find(t => t.id === activeTableId);
+      if (!table) return;
+      table.note = document.getElementById('modal-note-input').value;
+      syncTableMeta(table.id, { note: table.note });
+    }
+
+    function onDiscountInputChange() {
+      updateModalTotals();
+      const table = state.tables.find(t => t.id === activeTableId);
+      if (!table) return;
+      clearTimeout(discountSyncTimer);
+      discountSyncTimer = setTimeout(() => {
+        syncTableMeta(table.id, { discountVal: table.discountVal, discountType: table.discountType });
+      }, 250);
+    }
+
+    function updateModalTotals() {
+      const table = state.tables.find(t => t.id === activeTableId);
+      if (!table) return;
+      table.discountVal = Number(document.getElementById('modal-discount-val').value) || 0;
+      table.discountType = document.getElementById('modal-discount-type').value;
+      const bill = calcTableBill(table);
+      document.getElementById('modal-elapsed-time').textContent = formatDurationHMS(bill.elapsedMs);
+      document.getElementById('modal-time-cost').textContent = formatVND(bill.timeCost);
+      document.getElementById('modal-drink-cost').textContent = formatVND(bill.drinkCost);
+      document.getElementById('modal-grand-total').textContent = formatVND(bill.total);
+    }
+
+    function openTransferTableModal() {
+      const source = state.tables.find(t => t.id === activeTableId);
+      if (!source) return;
+      document.getElementById('tf-source-name').textContent = source.name;
+      const emptyTables = state.tables.filter(t => t.status === 'empty');
+      const list = document.getElementById('tf-target-list');
+      if (!emptyTables.length) {
+        list.innerHTML = `<div class="col-span-2 text-xs text-center text-red-600 font-semibold py-4">Hiện không còn bàn trống!</div>`;
+      } else {
+        list.innerHTML = emptyTables.map(t => `
+          <button onclick="executeTransfer('${escapeHtml(t.id)}')" class="p-3 rounded-xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-left transition">
+            <div class="font-black text-sm text-stone-900">${escapeHtml(t.name)}</div>
+            <div class="text-[11px] font-bold text-emerald-700">${escapeHtml(t.type)} • ${formatVND(t.rate)}/h</div>
+          </button>
+        `).join('');
+      }
+      openModal('transfer-table-modal');
+    }
+
+    async function executeTransfer(targetId) {
+      const source = state.tables.find(t => t.id === activeTableId);
+      const target = state.tables.find(t => t.id === targetId);
+      if (!source || !target) return;
+      try {
+        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(source.id)}/transfer`, {
+          method: 'POST',
+          body: JSON.stringify({ targetTableId: targetId }),
+        });
+        closeModal('transfer-table-modal');
+        closeModal('table-detail-modal');
+        applyNewState(nextState);
+        showToast(`Đã chuyển từ ${source.name} sang ${target.name}!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function buildReceiptHTML(inv) {
+      const ordersHTML = (inv.orders || []).length
+        ? inv.orders.map(o => `
+            <div class="flex justify-between gap-2">
+              <span class="truncate">${escapeHtml(o.name)} x${o.qty}</span>
+              <span class="shrink-0 font-bold">${formatVND(o.price * o.qty)}</span>
+            </div>
+          `).join('')
+        : `<div class="text-stone-400 italic">Không gọi thêm nước</div>`;
+
+      return `
+        <div class="text-center border-b-2 border-dashed border-stone-300 pb-3 mb-3">
+          <div class="text-2xl mb-1">🐯</div>
+          <div class="font-black text-base tracking-wide">${escapeHtml(state.settings.shopName)}</div>
+          <div class="text-[11px] text-stone-600">${escapeHtml(state.settings.address)}</div>
+          <div class="text-[11px] text-stone-600">SĐT: ${escapeHtml(state.settings.phone)}</div>
+          <div class="mt-2 font-black text-sm uppercase">HÓA ĐƠN THANH TOÁN</div>
+          <div class="text-[11px] text-stone-500">Mã HĐ: ${escapeHtml(inv.code)}</div>
+        </div>
+
+        <div class="space-y-1 text-xs mb-3 border-b border-dashed border-stone-300 pb-3">
+          <div class="flex justify-between"><span>Khu vực / Bàn:</span><strong>${escapeHtml(inv.tableName)}</strong></div>
+          ${inv.type === 'table' ? `
+            <div class="flex justify-between"><span>Giờ vào:</span><span>${formatDateTime(inv.startTime)}</span></div>
+            <div class="flex justify-between"><span>Giờ ra:</span><span>${formatDateTime(inv.endTime)}</span></div>
+            <div class="flex justify-between"><span>Tổng thời gian:</span><strong>${inv.durationMinutes} phút</strong></div>
+            <div class="flex justify-between"><span>Đơn giá giờ:</span><span>${formatVND(inv.rate)}/giờ</span></div>
+          ` : `
+            <div class="flex justify-between"><span>Thời gian:</span><span>${formatDateTime(inv.endTime)}</span></div>
+          `}
+          ${inv.note ? `<div class="flex justify-between"><span>Ghi chú:</span><span>${escapeHtml(inv.note)}</span></div>` : ''}
+        </div>
+
+        ${inv.type === 'table' ? `
+          <div class="flex justify-between text-xs font-bold mb-2 pb-2 border-b border-dashed border-stone-300">
+            <span>TIỀN GIỜ CHƠI</span>
+            <span>${formatVND(inv.timeCost)}</span>
+          </div>
+        ` : ''}
+
+        <div class="space-y-1 text-xs mb-3 border-b-2 border-dashed border-stone-300 pb-3">
+          <div class="font-bold mb-1">QUẦY NƯỚC / TRÀ SỮA:</div>
+          ${ordersHTML}
+          <div class="flex justify-between font-bold pt-1">
+            <span>Cộng tiền nước:</span>
+            <span>${formatVND(inv.drinkCost)}</span>
+          </div>
+        </div>
+
+        <div class="space-y-1 text-xs">
+          ${inv.discount > 0 ? `
+            <div class="flex justify-between text-emerald-700 font-bold">
+              <span>Giảm giá:</span>
+              <span>-${formatVND(inv.discount)}</span>
+            </div>
+          ` : ''}
+          <div class="flex justify-between text-base font-black pt-1">
+            <span>TỔNG CỘNG:</span>
+            <span>${formatVND(inv.total)}</span>
+          </div>
+        </div>
+
+        <div class="text-center mt-5 pt-3 border-t border-dashed border-stone-300 text-[11px] text-stone-500">
+          Cảm ơn quý khách đã ủng hộ<br/><strong>${escapeHtml(state.settings.shopName)}</strong>!<br/>Hẹn gặp lại quý khách!
+        </div>
+      `;
+    }
+
+    function openReceiptPreviewFromTable() {
+      const table = state.tables.find(t => t.id === activeTableId);
+      if (!table) return;
+      const bill = calcTableBill(table);
+      pendingInvoice = {
+        isNew: true,
+        sourceTableId: table.id,
+        code: 'HD' + Date.now().toString().slice(-6),
+        type: 'table',
+        tableName: `${table.name} (${table.type})`,
+        tableType: table.type,
+        startTime: table.startTime,
+        endTime: Date.now(),
+        durationMinutes: bill.durationMinutes,
+        rate: table.rate,
+        timeCost: bill.timeCost,
+        orders: JSON.parse(JSON.stringify(table.orders)),
+        drinkCost: bill.drinkCost,
+        discount: bill.discount,
+        total: bill.total,
+        note: document.getElementById('modal-note-input').value || table.note || ''
+      };
+      document.getElementById('print-receipt-area').innerHTML = buildReceiptHTML(pendingInvoice);
+      document.getElementById('btn-confirm-checkout').classList.remove('hidden');
+      openModal('receipt-modal');
+    }
+
+    async function confirmCheckout() {
+      if (!pendingInvoice || !pendingInvoice.isNew) return;
+      const btn = document.getElementById('btn-confirm-checkout');
+      btn.disabled = true;
+      try {
+        const { isNew, ...payload } = pendingInvoice;
+        const nextState = await apiRequest('/api/invoices/checkout', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        if (!payload.sourceTableId) takeawayCart = [];
+        pendingInvoice = null;
+        closeModal('receipt-modal');
+        closeModal('table-detail-modal');
+        closeModal('takeaway-modal');
+        applyNewState(nextState);
+        showToast('Thanh toán thành công! Đã lưu hóa đơn.');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function viewOldInvoice(code) {
+      const inv = state.invoices.find(i => i.code === code);
+      if (!inv) return;
+      pendingInvoice = null;
+      document.getElementById('print-receipt-area').innerHTML = buildReceiptHTML(inv);
+      document.getElementById('btn-confirm-checkout').classList.add('hidden');
+      openModal('receipt-modal');
+    }
+
+    // ===================== TAB 2: QUẦY NƯỚC & MENU =====================
+    function setMenuFilter(f) {
+      currentMenuFilter = f;
+      document.querySelectorAll('.mfilter-btn').forEach(btn => {
+        const active = btn.dataset.mfilter === f;
+        btn.className = active
+          ? 'mfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 text-white'
+          : 'mfilter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-stone-700 border border-orange-200 hover:bg-orange-50';
+      });
+      renderMenuTab();
+    }
+
+    function renderMenuTab() {
+      const q = (document.getElementById('menu-search-input').value || '').toLowerCase();
+      const filtered = state.menu.filter(m => {
+        const matchCat = currentMenuFilter === 'all' || m.category === currentMenuFilter;
+        const matchQ = m.name.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      document.getElementById('menu-grid').innerHTML = filtered.map(m => `
+        <div class="bg-white rounded-2xl p-4 border border-orange-200 shadow-sm flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div class="w-12 h-12 rounded-2xl bg-orange-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(m.icon || '🥤')}</div>
+            <span class="px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600 text-[11px] font-bold">${escapeHtml(m.category)}</span>
+          </div>
+          <div class="mt-3">
+            <h4 class="font-bold text-stone-900 text-sm">${escapeHtml(m.name)}</h4>
+            <p class="text-lg font-black text-tiger-600 mt-0.5">${formatVND(m.price)}</p>
+          </div>
+          <div class="mt-3 pt-3 border-t border-orange-100 flex gap-2">
+            <button onclick="openMenuModal('${escapeHtml(m.id)}')" class="flex-1 py-1.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-tiger-900 text-xs font-bold transition">Sửa</button>
+            <button onclick="deleteMenuItem('${escapeHtml(m.id)}')" class="py-1.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition">Xóa</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openMenuModal(id = '') {
+      if (id) {
+        const m = state.menu.find(x => x.id === id);
+        if (!m) return;
+        document.getElementById('mi-modal-title').textContent = 'Chỉnh sửa món';
+        document.getElementById('mi-id').value = m.id;
+        document.getElementById('mi-name').value = m.name;
+        document.getElementById('mi-category').value = m.category;
+        document.getElementById('mi-price').value = m.price;
+        document.getElementById('mi-icon').value = m.icon || '🥤';
+      } else {
+        document.getElementById('mi-modal-title').textContent = 'Thêm món mới';
+        document.getElementById('mi-id').value = '';
+        document.getElementById('mi-name').value = '';
+        document.getElementById('mi-category').value = 'Trà sữa';
+        document.getElementById('mi-price').value = '';
+        document.getElementById('mi-icon').value = '🧋';
+      }
+      openModal('menu-item-modal');
+    }
+
+    async function submitMenuItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('mi-id').value;
+      const payload = {
+        name: document.getElementById('mi-name').value.trim(),
+        category: document.getElementById('mi-category').value,
+        price: Math.max(0, Number(document.getElementById('mi-price').value) || 0),
+        icon: document.getElementById('mi-icon').value.trim() || '🥤'
+      };
+      try {
+        const nextState = id
+          ? await apiRequest(`/api/menu/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) })
+          : await apiRequest('/api/menu', { method: 'POST', body: JSON.stringify(payload) });
+        applyNewState(nextState);
+        closeModal('menu-item-modal');
+        showToast(id ? 'Đã cập nhật món thành công!' : 'Đã thêm món mới vào menu!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function deleteMenuItem(id) {
+      try {
+        const nextState = await apiRequest(`/api/menu/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        applyNewState(nextState);
+        showToast('Đã xóa món khỏi menu.', 'info');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // ===================== BÁN NƯỚC MANG VỀ =====================
+    function openTakeawayModal() {
+      takeawayCart = [];
+      renderTakeawayDrinks();
+      renderTakeawayCart();
+      openModal('takeaway-modal');
+    }
+
+    function renderTakeawayDrinks() {
+      document.getElementById('takeaway-drink-list').innerHTML = state.menu.map(m => `
+        <button onclick="addToTakeaway('${escapeHtml(m.id)}')" class="bg-white hover:bg-orange-100 border border-orange-200 rounded-2xl p-2.5 text-left transition shadow-sm">
+          <div class="text-xl mb-1">${escapeHtml(m.icon || '🥤')}</div>
+          <div class="text-xs font-bold text-stone-800 line-clamp-2">${escapeHtml(m.name)}</div>
+          <div class="text-xs font-black text-tiger-600 mt-1">${formatVND(m.price)}</div>
+        </button>
+      `).join('');
+    }
+
+    function addToTakeaway(id) {
+      const m = state.menu.find(x => x.id === id);
+      if (!m) return;
+      const ex = takeawayCart.find(c => c.id === id);
+      if (ex) ex.qty += 1;
+      else takeawayCart.push({ id: m.id, name: m.name, price: m.price, qty: 1 });
+      renderTakeawayCart();
+    }
+
+    function changeTakeawayQty(id, delta) {
+      const idx = takeawayCart.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      takeawayCart[idx].qty += delta;
+      if (takeawayCart[idx].qty <= 0) takeawayCart.splice(idx, 1);
+      renderTakeawayCart();
+    }
+
+    function renderTakeawayCart() {
+      const container = document.getElementById('takeaway-cart-items');
+      if (!takeawayCart.length) {
+        container.innerHTML = `<div class="text-xs text-stone-400 italic py-6 text-center border border-dashed border-orange-200 rounded-xl">Chưa chọn đồ uống nào.</div>`;
+      } else {
+        container.innerHTML = takeawayCart.map(c => `
+          <div class="flex items-center justify-between gap-2 bg-orange-50 border border-orange-200 rounded-xl px-2.5 py-1.5">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-stone-800 truncate">${escapeHtml(c.name)}</div>
+              <div class="text-[11px] font-semibold text-tiger-700">${formatVND(c.price * c.qty)}</div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="changeTakeawayQty('${escapeHtml(c.id)}', -1)" class="w-6 h-6 rounded-lg bg-white border border-orange-300 font-black">-</button>
+              <span class="w-5 text-center text-xs font-black">${c.qty}</span>
+              <button onclick="changeTakeawayQty('${escapeHtml(c.id)}', 1)" class="w-6 h-6 rounded-lg bg-tiger-600 text-white font-black">+</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      const total = takeawayCart.reduce((s, c) => s + c.price * c.qty, 0);
+      document.getElementById('takeaway-total').textContent = formatVND(total);
+    }
+
+    function checkoutTakeaway() {
+      if (!takeawayCart.length) return showToast('Vui lòng chọn ít nhất 1 món!', 'error');
+      const total = takeawayCart.reduce((s, c) => s + c.price * c.qty, 0);
+      pendingInvoice = {
+        isNew: true,
+        sourceTableId: null,
+        code: 'MV' + Date.now().toString().slice(-6),
+        type: 'takeaway',
+        tableName: 'Khách mang về (Quầy nước)',
+        tableType: null,
+        startTime: null,
+        endTime: Date.now(),
+        durationMinutes: 0,
+        rate: 0,
+        timeCost: 0,
+        orders: JSON.parse(JSON.stringify(takeawayCart)),
+        drinkCost: total,
+        discount: 0,
+        total,
+        note: ''
+      };
+      document.getElementById('print-receipt-area').innerHTML = buildReceiptHTML(pendingInvoice);
+      document.getElementById('btn-confirm-checkout').classList.remove('hidden');
+      openModal('receipt-modal');
+    }
+
+    // ===================== TAB 3: DOANH THU =====================
+    function renderRevenueTab() {
+      const dateFilter = document.getElementById('rev-date-filter').value;
+      const q = (document.getElementById('rev-search-input').value || '').toLowerCase();
+
+      const filtered = state.invoices.filter(inv => {
+        const matchDate = !dateFilter || isSameDay(inv.endTime, dateFilter);
+        const matchQ = inv.code.toLowerCase().includes(q) || inv.tableName.toLowerCase().includes(q);
+        return matchDate && matchQ;
+      });
+
+      document.getElementById('rev-total').textContent = formatVND(filtered.reduce((s, i) => s + i.total, 0));
+      document.getElementById('rev-invoice-count').textContent = `${filtered.length} hóa đơn`;
+      document.getElementById('rev-table-total').textContent = formatVND(filtered.reduce((s, i) => s + (i.timeCost || 0), 0));
+      document.getElementById('rev-drink-total').textContent = formatVND(filtered.reduce((s, i) => s + (i.drinkCost || 0), 0));
+      document.getElementById('rev-discount-total').textContent = formatVND(filtered.reduce((s, i) => s + (i.discount || 0), 0));
+
+      const tbody = document.getElementById('revenue-table-body');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-stone-400 font-semibold">Chưa có hóa đơn nào phù hợp.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(inv => `
+        <tr class="hover:bg-orange-50/60 transition">
+          <td class="px-4 py-3 font-mono font-bold text-stone-700">${escapeHtml(inv.code)}</td>
+          <td class="px-4 py-3 font-bold text-stone-900">
+            ${escapeHtml(inv.tableName)}
+            ${inv.type === 'takeaway' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-tiger-800 text-[10px]">Mang về</span>' : ''}
+          </td>
+          <td class="px-4 py-3 text-xs text-stone-600">${formatDateTime(inv.endTime)}</td>
+          <td class="px-4 py-3 text-right font-semibold">${formatVND(inv.timeCost)}</td>
+          <td class="px-4 py-3 text-right font-semibold">${formatVND(inv.drinkCost)}</td>
+          <td class="px-4 py-3 text-right text-emerald-700 font-semibold">${inv.discount ? '-' + formatVND(inv.discount) : '0đ'}</td>
+          <td class="px-4 py-3 text-right font-black text-tiger-700">${formatVND(inv.total)}</td>
+          <td class="px-4 py-3 text-center">
+            <button onclick="viewOldInvoice('${escapeHtml(inv.code)}')" class="px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-700 text-amber-300 text-xs font-bold transition">Xem / In</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ===================== TAB 4: CÀI ĐẶT =====================
+    function renderSettingsTab() {
+      document.getElementById('set-shop-name').value = state.settings.shopName;
+      document.getElementById('set-shop-phone').value = state.settings.phone;
+      document.getElementById('set-shop-address').value = state.settings.address;
+      document.getElementById('set-default-rate').value = state.settings.defaultRate;
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      const payload = {
+        shopName: document.getElementById('set-shop-name').value.trim(),
+        phone: document.getElementById('set-shop-phone').value.trim(),
+        address: document.getElementById('set-shop-address').value.trim(),
+        defaultRate: Math.max(0, Number(document.getElementById('set-default-rate').value) || 0),
+      };
+      try {
+        const nextState = await apiRequest('/api/settings', { method: 'PUT', body: JSON.stringify(payload) });
+        applyNewState(nextState);
+        showToast('Đã lưu cài đặt quán!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function applyDefaultRateToAllEmpty() {
+      try {
+        const nextState = await apiRequest('/api/tables/apply-default-rate', { method: 'POST' });
+        applyNewState(nextState);
+        showToast(`Đã áp dụng ${formatVND(state.settings.defaultRate)}/giờ cho các bàn trống!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function clearInvoicesOnly() {
+      try {
+        const nextState = await apiRequest('/api/invoices', { method: 'DELETE' });
+        applyNewState(nextState);
+        showToast('Đã xóa toàn bộ lịch sử hóa đơn của quán.', 'info');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function resetAllData() {
+      try {
+        const nextState = await apiRequest('/api/reset', { method: 'POST' });
+        applyNewState(nextState);
+        showToast('Đã khôi phục dữ liệu mẫu ban đầu!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // ===================== ĐỒNG HỒ THỜI GIAN THỰC =====================
+    function updateLiveTick() {
+      if (!currentShop) return;
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toLocaleTimeString('vi-VN');
+      document.getElementById('live-date').textContent = now.toLocaleDateString('vi-VN');
+
+      let runningTotal = 0;
+      state.tables.forEach(t => {
+        if (t.status === 'playing') {
+          const bill = calcTableBill(t);
+          runningTotal += bill.total;
+          const timerEl = document.querySelector(`[data-timer="${t.id}"]`);
+          const costEl = document.querySelector(`[data-tcost="${t.id}"]`);
+          const totalEl = document.querySelector(`[data-ttotal="${t.id}"]`);
+          if (timerEl) timerEl.textContent = formatDurationHMS(bill.elapsedMs);
+          if (costEl) costEl.textContent = formatVND(bill.timeCost);
+          if (totalEl) totalEl.textContent = formatVND(bill.total);
+        }
+      });
+
+      const statRunning = document.getElementById('stat-running-total');
+      if (statRunning) statRunning.textContent = formatVND(runningTotal);
+
+      if (activeTableId && !document.getElementById('table-detail-modal').classList.contains('hidden')) {
+        updateModalTotals();
+      }
+    }
+
+    // Khởi tạo ứng dụng: kiểm tra session hiện tại
+    window.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('rev-date-filter').value = '';
+      try {
+        const me = await apiRequest('/api/auth/me');
+        enterApp(me);
+      } catch {
+        handleLoggedOut();
+      }
+      updateLiveTick();
+      setInterval(updateLiveTick, 1000);
+      setInterval(() => { if (currentShop) checkDbStatus(); }, 30000);
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

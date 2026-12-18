@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: bida-thang-loan-app
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DB_ENGINE
+        value: sqlite
+      - key: SQLITE_PATH
+        value: /opt/render/project/src/data/bida_thang_loan.db
