@@ -14,6 +14,7 @@ from backend.auth import (
     extract_token,
     get_current_shop,
     hash_password,
+    update_cached_username,
     verify_password,
 )
 from backend.db import check_health, get_conn, init_database, insert_returning_id, tbl
@@ -131,63 +132,115 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-def fetch_full_state(shop_id: int) -> dict:
-    with get_conn(commit=False) as conn:
-        cur = conn.cursor()
+def _fetch_tables_with_cursor(cur, shop_id: int) -> list:
+    cur.execute(
+        f"""
+        SELECT Id, Name, TableType, HourlyRate, Status, StartTimeMs, Note, DiscountVal, DiscountType
+        FROM {tbl('BilliardTables')}
+        WHERE ShopId = ?
+        ORDER BY SortOrder ASC, CreatedAt ASC, Id ASC
+        """,
+        (shop_id,),
+    )
+    tables_rows = cur.fetchall()
 
-        # 1. Settings
-        cur.execute(
-            f"SELECT ShopName, Phone, Address, DefaultRate FROM {tbl('ShopSettings')} WHERE ShopId = ?",
-            (shop_id,),
-        )
-        s_row = cur.fetchone()
-        settings = {
-            "shopName": s_row[0] if s_row else "BI A THẮNG LOAN",
-            "phone": s_row[1] if s_row else "",
-            "address": s_row[2] if s_row else "",
-            "defaultRate": int(s_row[3]) if s_row else 60000,
-        }
-
-        # 2. Menu
-        cur.execute(
-            f"SELECT Id, Name, Category, Price, Icon FROM {tbl('MenuItems')} WHERE ShopId = ? ORDER BY CreatedAt ASC, Id ASC",
-            (shop_id,),
-        )
-        menu = [
+    cur.execute(
+        f"""
+        SELECT TableId, MenuItemId, Id, ItemName, UnitPrice, Quantity
+        FROM {tbl('TableOrders')}
+        WHERE ShopId = ?
+        ORDER BY Id ASC
+        """,
+        (shop_id,),
+    )
+    orders_by_table = {}
+    for r in cur.fetchall():
+        orders_by_table.setdefault(r[0], []).append(
             {
-                "id": r[0],
-                "name": r[1],
-                "category": r[2],
-                "price": int(r[3]),
-                "icon": r[4],
+                "id": r[1] if r[1] is not None else str(r[2]),
+                "name": r[3],
+                "price": int(r[4]),
+                "qty": int(r[5]),
             }
-            for r in cur.fetchall()
-        ]
+        )
 
-        # 3. Tables + active orders
+    return [
+        {
+            "id": r[0],
+            "name": r[1],
+            "type": r[2],
+            "rate": int(r[3]),
+            "status": r[4],
+            "startTime": int(r[5]) if r[5] is not None else None,
+            "orders": orders_by_table.get(r[0], []),
+            "note": r[6] or "",
+            "discountVal": float(r[7] or 0),
+            "discountType": r[8] or "vnd",
+        }
+        for r in tables_rows
+    ]
+
+
+def _fetch_full_state_with_cursor(cur, shop_id: int) -> dict:
+    # 1. Settings
+    cur.execute(
+        f"SELECT ShopName, Phone, Address, DefaultRate FROM {tbl('ShopSettings')} WHERE ShopId = ?",
+        (shop_id,),
+    )
+    s_row = cur.fetchone()
+    settings = {
+        "shopName": s_row[0] if s_row else "BI A THẮNG LOAN",
+        "phone": s_row[1] if s_row else "",
+        "address": s_row[2] if s_row else "",
+        "defaultRate": int(s_row[3]) if s_row else 60000,
+    }
+
+    # 2. Menu
+    cur.execute(
+        f"SELECT Id, Name, Category, Price, Icon FROM {tbl('MenuItems')} WHERE ShopId = ? ORDER BY CreatedAt ASC, Id ASC",
+        (shop_id,),
+    )
+    menu = [
+        {
+            "id": r[0],
+            "name": r[1],
+            "category": r[2],
+            "price": int(r[3]),
+            "icon": r[4],
+        }
+        for r in cur.fetchall()
+    ]
+
+    # 3. Tables + active orders
+    tables = _fetch_tables_with_cursor(cur, shop_id)
+
+    # 4. Invoices + items
+    cur.execute(
+        f"""
+        SELECT Id, Code, InvoiceType, TableName, TableType, StartTimeMs, EndTimeMs,
+               DurationMinutes, HourlyRate, TimeCost, DrinkCost, Discount, Total, Note
+        FROM {tbl('Invoices')}
+        WHERE ShopId = ?
+        ORDER BY EndTimeMs DESC, Id DESC
+        """,
+        (shop_id,),
+    )
+    inv_rows = cur.fetchall()
+
+    items_by_inv = {}
+    if inv_rows:
         cur.execute(
             f"""
-            SELECT Id, Name, TableType, HourlyRate, Status, StartTimeMs, Note, DiscountVal, DiscountType
-            FROM {tbl('BilliardTables')}
-            WHERE ShopId = ?
-            ORDER BY SortOrder ASC, CreatedAt ASC, Id ASC
+            SELECT ii.InvoiceId, ii.MenuItemId, ii.Id, ii.ItemName, ii.UnitPrice, ii.Quantity
+            FROM {tbl('InvoiceItems')} ii
+            JOIN {tbl('Invoices')} i ON i.Id = ii.InvoiceId
+            WHERE i.ShopId = ?
+            ORDER BY ii.Id ASC
             """,
             (shop_id,),
         )
-        tables_rows = cur.fetchall()
-
-        cur.execute(
-            f"""
-            SELECT TableId, MenuItemId, Id, ItemName, UnitPrice, Quantity
-            FROM {tbl('TableOrders')}
-            WHERE ShopId = ?
-            ORDER BY Id ASC
-            """,
-            (shop_id,),
-        )
-        orders_by_table = {}
         for r in cur.fetchall():
-            orders_by_table.setdefault(r[0], []).append(
+            items_by_inv.setdefault(r[0], []).append(
                 {
                     "id": r[1] if r[1] is not None else str(r[2]),
                     "name": r[3],
@@ -196,83 +249,37 @@ def fetch_full_state(shop_id: int) -> dict:
                 }
             )
 
-        tables = [
-            {
-                "id": r[0],
-                "name": r[1],
-                "type": r[2],
-                "rate": int(r[3]),
-                "status": r[4],
-                "startTime": int(r[5]) if r[5] is not None else None,
-                "orders": orders_by_table.get(r[0], []),
-                "note": r[6] or "",
-                "discountVal": float(r[7] or 0),
-                "discountType": r[8] or "vnd",
-            }
-            for r in tables_rows
-        ]
-
-        # 4. Invoices + items
-        cur.execute(
-            f"""
-            SELECT Id, Code, InvoiceType, TableName, TableType, StartTimeMs, EndTimeMs,
-                   DurationMinutes, HourlyRate, TimeCost, DrinkCost, Discount, Total, Note
-            FROM {tbl('Invoices')}
-            WHERE ShopId = ?
-            ORDER BY EndTimeMs DESC, Id DESC
-            """,
-            (shop_id,),
-        )
-        inv_rows = cur.fetchall()
-
-        items_by_inv = {}
-        if inv_rows:
-            cur.execute(
-                f"""
-                SELECT ii.InvoiceId, ii.MenuItemId, ii.Id, ii.ItemName, ii.UnitPrice, ii.Quantity
-                FROM {tbl('InvoiceItems')} ii
-                JOIN {tbl('Invoices')} i ON i.Id = ii.InvoiceId
-                WHERE i.ShopId = ?
-                ORDER BY ii.Id ASC
-                """,
-                (shop_id,),
-            )
-            for r in cur.fetchall():
-                items_by_inv.setdefault(r[0], []).append(
-                    {
-                        "id": r[1] if r[1] is not None else str(r[2]),
-                        "name": r[3],
-                        "price": int(r[4]),
-                        "qty": int(r[5]),
-                    }
-                )
-
-        invoices = [
-            {
-                "code": r[1],
-                "type": r[2],
-                "tableName": r[3],
-                "tableType": r[4],
-                "startTime": int(r[5]) if r[5] is not None else None,
-                "endTime": int(r[6]),
-                "durationMinutes": int(r[7]),
-                "rate": int(r[8]),
-                "timeCost": int(r[9]),
-                "orders": items_by_inv.get(r[0], []),
-                "drinkCost": int(r[10]),
-                "discount": int(r[11]),
-                "total": int(r[12]),
-                "note": r[13] or "",
-            }
-            for r in inv_rows
-        ]
-
-        return {
-            "settings": settings,
-            "tables": tables,
-            "menu": menu,
-            "invoices": invoices,
+    invoices = [
+        {
+            "code": r[1],
+            "type": r[2],
+            "tableName": r[3],
+            "tableType": r[4],
+            "startTime": int(r[5]) if r[5] is not None else None,
+            "endTime": int(r[6]),
+            "durationMinutes": int(r[7]),
+            "rate": int(r[8]),
+            "timeCost": int(r[9]),
+            "orders": items_by_inv.get(r[0], []),
+            "drinkCost": int(r[10]),
+            "discount": int(r[11]),
+            "total": int(r[12]),
+            "note": r[13] or "",
         }
+        for r in inv_rows
+    ]
+
+    return {
+        "settings": settings,
+        "tables": tables,
+        "menu": menu,
+        "invoices": invoices,
+    }
+
+
+def fetch_full_state(shop_id: int) -> dict:
+    with get_conn(commit=False) as conn:
+        return _fetch_full_state_with_cursor(conn.cursor(), shop_id)
 
 
 def set_session_cookie(response: Response, token: str) -> None:
@@ -421,7 +428,7 @@ def api_create_table(req: CreateTableReq, shop: dict = Depends(get_current_shop)
             """,
             (table_id, shop_id, req.name.strip(), req.type.strip(), req.rate, "empty", next_order),
         )
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 @app.delete("/api/tables/{table_id}")
@@ -442,7 +449,7 @@ def api_delete_table(table_id: str, shop: dict = Depends(get_current_shop)):
             f"DELETE FROM {tbl('BilliardTables')} WHERE Id = ? AND ShopId = ?",
             (table_id, shop_id),
         )
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 @app.post("/api/tables/{table_id}/start")
@@ -476,7 +483,7 @@ def api_start_table(table_id: str, shop: dict = Depends(get_current_shop)):
             """,
             ("playing", start_ms, start_dt, "", "vnd", table_id, shop_id),
         )
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 @app.patch("/api/tables/{table_id}/rate")
@@ -490,7 +497,7 @@ def api_update_table_rate(table_id: str, req: UpdateRateReq, shop: dict = Depend
         )
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Không tìm thấy bàn")
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 @app.patch("/api/tables/{table_id}/meta")
@@ -557,7 +564,7 @@ def api_add_table_order(table_id: str, req: AddOrderReq, shop: dict = Depends(ge
                 """,
                 (shop_id, table_id, req.menuId, menu_row[0], int(menu_row[1])),
             )
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 @app.patch("/api/tables/{table_id}/orders/{menu_id}")
@@ -584,7 +591,7 @@ def api_change_order_qty(table_id: str, menu_id: str, req: ChangeOrderQtyReq, sh
                 f"UPDATE {tbl('TableOrders')} SET Quantity = ? WHERE Id = ? AND ShopId = ?",
                 (new_qty, target_row[0], shop_id),
             )
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 @app.post("/api/tables/{source_id}/transfer")
@@ -643,7 +650,7 @@ def api_transfer_table(source_id: str, req: TransferTableReq, shop: dict = Depen
             """,
             ("empty", "", "vnd", source_id, shop_id),
         )
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 @app.post("/api/tables/apply-default-rate")
@@ -658,7 +665,7 @@ def api_apply_default_rate(shop: dict = Depends(get_current_shop)):
             f"UPDATE {tbl('BilliardTables')} SET HourlyRate = ? WHERE Status = ? AND ShopId = ?",
             (default_rate, "empty", shop_id),
         )
-    return fetch_full_state(shop_id)
+        return {"tables": _fetch_tables_with_cursor(cur, shop_id)}
 
 
 # --- Invoices / Checkout ---
@@ -753,7 +760,7 @@ def api_checkout(req: CheckoutReq, shop: dict = Depends(get_current_shop)):
                 """,
                 ("empty", "", "vnd", req.sourceTableId, shop_id),
             )
-    return fetch_full_state(shop_id)
+        return _fetch_full_state_with_cursor(cur, shop_id)
 
 
 @app.delete("/api/invoices")
@@ -769,7 +776,7 @@ def api_clear_invoices(shop: dict = Depends(get_current_shop)):
             (shop_id,),
         )
         cur.execute(f"DELETE FROM {tbl('Invoices')} WHERE ShopId = ?", (shop_id,))
-    return fetch_full_state(shop_id)
+        return _fetch_full_state_with_cursor(cur, shop_id)
 
 
 # --- Menu ---
@@ -786,7 +793,7 @@ def api_create_menu_item(req: MenuItemReq, shop: dict = Depends(get_current_shop
             """,
             (menu_id, shop_id, req.name.strip(), req.category.strip(), req.price, req.icon.strip() or "🥤"),
         )
-    return fetch_full_state(shop_id)
+        return _fetch_full_state_with_cursor(cur, shop_id)
 
 
 @app.put("/api/menu/{menu_id}")
@@ -804,7 +811,7 @@ def api_update_menu_item(menu_id: str, req: MenuItemReq, shop: dict = Depends(ge
         )
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Không tìm thấy món")
-    return fetch_full_state(shop_id)
+        return _fetch_full_state_with_cursor(cur, shop_id)
 
 
 @app.delete("/api/menu/{menu_id}")
@@ -822,7 +829,7 @@ def api_delete_menu_item(menu_id: str, shop: dict = Depends(get_current_shop)):
         )
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Không tìm thấy món")
-    return fetch_full_state(shop_id)
+        return _fetch_full_state_with_cursor(cur, shop_id)
 
 
 # --- Settings & Reset ---
@@ -847,6 +854,7 @@ def api_update_username(req: UpdateUsernameReq, shop: dict = Depends(get_current
         )
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản quán")
+    update_cached_username(shop_id, username)
     return {"ok": True, "username": username}
 
 
@@ -888,7 +896,7 @@ def api_update_settings(req: SettingsReq, shop: dict = Depends(get_current_shop)
             """,
             (req.shopName.strip(), req.phone.strip(), req.address.strip(), req.defaultRate, shop_id),
         )
-    return fetch_full_state(shop_id)
+        return _fetch_full_state_with_cursor(cur, shop_id)
 
 
 @app.post("/api/reset")
@@ -928,4 +936,4 @@ def api_reset_data(shop: dict = Depends(get_current_shop)):
             default_rate=default_rate,
             include_sample_activity=True,
         )
-    return fetch_full_state(shop_id)
+        return _fetch_full_state_with_cursor(cur, shop_id)

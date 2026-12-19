@@ -1,6 +1,8 @@
 import logging
 import os
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -12,8 +14,10 @@ except ImportError:
 
 try:
     import psycopg2
+    from psycopg2.pool import ThreadedConnectionPool
 except ImportError:
     psycopg2 = None
+    ThreadedConnectionPool = None
 
 logger = logging.getLogger("bida.db")
 
@@ -23,10 +27,8 @@ DATA_DIR = BASE_DIR / "data"
 
 def _sanitize_database_url(raw: str) -> str:
     val = (raw or "").strip()
-    # Nếu người dùng copy nguyên lệnh `psql 'postgresql://...'` từ Neon
     if val.lower().startswith("psql "):
         val = val[5:].strip()
-    # Xóa dấu nháy đơn hoặc nháy kép bao quanh nếu lỡ dán dư
     if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
         val = val[1:-1].strip()
     if val.startswith("postgres://"):
@@ -61,7 +63,6 @@ def _mssql_conn_str() -> str:
 
 
 def _detect_engine() -> str:
-    # 1. Ưu tiên Neon / PostgreSQL nếu có biến DATABASE_URL
     if DATABASE_URL.startswith("postgresql://"):
         if psycopg2 is None:
             raise RuntimeError("Đã có DATABASE_URL nhưng thiếu thư viện psycopg2-binary!")
@@ -89,16 +90,74 @@ def _detect_engine() -> str:
 ACTIVE_ENGINE = _detect_engine()
 IS_EPHEMERAL_SQLITE = IS_RENDER and ACTIVE_ENGINE == "sqlite"
 
+# Pool cho PostgreSQL (Neon) để không phải bắt tay TLS/TCP lại trên từng cú bấm
+_PG_POOL = None
+_PG_POOL_LOCK = threading.Lock()
+_PG_ACTIVE_DSN = DATABASE_URL
+_PG_CONN_LAST_USED: dict[int, float] = {}
+_PG_IDLE_RECYCLE_SECONDS = 240.0  # Neon đóng socket idle sau ~5 phút; làm mới sau 4 phút
 
-def _connect_postgres():
+
+def _create_pg_pool():
+    global _PG_ACTIVE_DSN
     try:
-        return psycopg2.connect(DATABASE_URL, connect_timeout=10)
+        pool = ThreadedConnectionPool(
+            1,
+            8,
+            _PG_ACTIVE_DSN,
+            connect_timeout=10,
+            keepalives=1,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=3,
+        )
+        return pool
     except Exception as exc:
-        if "channel_binding" in str(exc).lower() and "channel_binding" in DATABASE_URL.lower():
-            clean_url = _strip_channel_binding(DATABASE_URL)
-            logger.warning("[DB] Retrying PostgreSQL connection without channel_binding parameter.")
-            return psycopg2.connect(clean_url, connect_timeout=10)
+        if "channel_binding" in str(exc).lower() and "channel_binding" in _PG_ACTIVE_DSN.lower():
+            _PG_ACTIVE_DSN = _strip_channel_binding(_PG_ACTIVE_DSN)
+            logger.warning("[DB] Retrying PostgreSQL pool without channel_binding parameter.")
+            return ThreadedConnectionPool(
+                1,
+                8,
+                _PG_ACTIVE_DSN,
+                connect_timeout=10,
+                keepalives=1,
+                keepalives_idle=30,
+                keepalives_interval=10,
+                keepalives_count=3,
+            )
         raise
+
+
+def _get_pg_pool():
+    global _PG_POOL
+    if _PG_POOL is None:
+        with _PG_POOL_LOCK:
+            if _PG_POOL is None:
+                _PG_POOL = _create_pg_pool()
+    return _PG_POOL
+
+
+def _acquire_pg_conn():
+    pool = _get_pg_pool()
+    raw_conn = pool.getconn()
+    now = time.monotonic()
+    last_used = _PG_CONN_LAST_USED.get(id(raw_conn), now)
+    if raw_conn.closed or (now - last_used > _PG_IDLE_RECYCLE_SECONDS):
+        _PG_CONN_LAST_USED.pop(id(raw_conn), None)
+        pool.putconn(raw_conn, close=True)
+        raw_conn = pool.getconn()
+    return raw_conn
+
+
+def _release_pg_conn(raw_conn, broken: bool = False):
+    pool = _get_pg_pool()
+    if broken or raw_conn.closed:
+        _PG_CONN_LAST_USED.pop(id(raw_conn), None)
+        pool.putconn(raw_conn, close=True)
+    else:
+        _PG_CONN_LAST_USED[id(raw_conn)] = time.monotonic()
+        pool.putconn(raw_conn)
 
 
 def tbl(name: str) -> str:
@@ -136,13 +195,14 @@ class _PgConnWrapper:
         self._conn.rollback()
 
     def close(self):
-        self._conn.close()
+        pass  # Trả về pool bởi get_conn()
 
 
 def _init_postgres_schema():
-    conn = _connect_postgres()
+    raw_conn = _acquire_pg_conn()
+    broken = False
     try:
-        cur = conn.cursor()
+        cur = raw_conn.cursor()
         cur.execute(
             """
             CREATE TABLE IF NOT EXISTS Shops (
@@ -236,11 +296,21 @@ def _init_postgres_schema():
                 UnitPrice  INTEGER NOT NULL,
                 Quantity   INTEGER NOT NULL
             );
+
+            CREATE INDEX IF NOT EXISTS idx_billiardtables_shopid ON BilliardTables(ShopId);
+            CREATE INDEX IF NOT EXISTS idx_menuitems_shopid ON MenuItems(ShopId);
+            CREATE INDEX IF NOT EXISTS idx_tableorders_shopid_tableid ON TableOrders(ShopId, TableId);
+            CREATE INDEX IF NOT EXISTS idx_invoices_shopid_end ON Invoices(ShopId, EndTimeMs DESC);
+            CREATE INDEX IF NOT EXISTS idx_invoiceitems_invoiceid ON InvoiceItems(InvoiceId);
             """
         )
-        conn.commit()
+        raw_conn.commit()
+    except Exception:
+        broken = True
+        raw_conn.rollback()
+        raise
     finally:
-        conn.close()
+        _release_pg_conn(raw_conn, broken=broken)
 
 
 def _init_sqlite_schema():
@@ -349,6 +419,12 @@ def _init_sqlite_schema():
                 Quantity   INTEGER NOT NULL,
                 FOREIGN KEY (InvoiceId) REFERENCES Invoices(Id) ON DELETE CASCADE
             );
+
+            CREATE INDEX IF NOT EXISTS idx_billiardtables_shopid ON BilliardTables(ShopId);
+            CREATE INDEX IF NOT EXISTS idx_menuitems_shopid ON MenuItems(ShopId);
+            CREATE INDEX IF NOT EXISTS idx_tableorders_shopid_tableid ON TableOrders(ShopId, TableId);
+            CREATE INDEX IF NOT EXISTS idx_invoices_shopid_end ON Invoices(ShopId, EndTimeMs DESC);
+            CREATE INDEX IF NOT EXISTS idx_invoiceitems_invoiceid ON InvoiceItems(InvoiceId);
             """
         )
         conn.commit()
@@ -359,8 +435,29 @@ def _init_sqlite_schema():
 @contextmanager
 def get_conn(commit: bool = True):
     if ACTIVE_ENGINE == "postgres":
-        conn = _PgConnWrapper(_connect_postgres())
-    elif ACTIVE_ENGINE == "mssql":
+        raw_conn = _acquire_pg_conn()
+        broken = False
+        conn = _PgConnWrapper(raw_conn)
+        try:
+            yield conn
+            if commit:
+                raw_conn.commit()
+            else:
+                raw_conn.rollback()
+        except Exception as exc:
+            if psycopg2 is not None and isinstance(exc, (psycopg2.OperationalError, psycopg2.InterfaceError)):
+                broken = True
+            try:
+                if not raw_conn.closed:
+                    raw_conn.rollback()
+            except Exception:
+                broken = True
+            raise
+        finally:
+            _release_pg_conn(raw_conn, broken=broken)
+        return
+
+    if ACTIVE_ENGINE == "mssql":
         conn = pyodbc.connect(_mssql_conn_str(), autocommit=False)
     else:
         conn = sqlite3.connect(str(SQLITE_PATH))

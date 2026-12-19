@@ -72,6 +72,10 @@
       box-shadow: 0 10px 25px -5px rgba(234, 88, 12, 0.22), 0 8px 10px -6px rgba(234, 88, 12, 0.12);
     }
 
+    button, select, input {
+      touch-action: manipulation;
+    }
+
     @keyframes pulse-dot {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.45; transform: scale(1.25); }
@@ -854,6 +858,31 @@
     let takeawayCart = [];
     let pendingInvoice = null;
     let discountSyncTimer = null;
+    let pendingTableSyncCount = 0;
+    let tableSyncChain = Promise.resolve();
+
+    function enqueueTableSync(requestFn) {
+      pendingTableSyncCount += 1;
+      tableSyncChain = tableSyncChain
+        .then(() => requestFn())
+        .then((res) => {
+          pendingTableSyncCount = Math.max(0, pendingTableSyncCount - 1);
+          if (pendingTableSyncCount === 0 && res) {
+            applyNewState(res);
+          }
+        })
+        .catch(async (err) => {
+          pendingTableSyncCount = Math.max(0, pendingTableSyncCount - 1);
+          showToast(err.message || 'Lỗi đồng bộ dữ liệu!', 'error');
+          if (pendingTableSyncCount === 0) {
+            try {
+              const fresh = await apiRequest('/api/state');
+              applyNewState(fresh);
+            } catch {}
+          }
+        });
+      return tableSyncChain;
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -1048,7 +1077,11 @@
     }
 
     function applyNewState(newState) {
-      state = newState;
+      if (newState && newState.settings) {
+        state = newState;
+      } else if (newState && newState.tables) {
+        state.tables = newState.tables;
+      }
       document.getElementById('header-shop-name').textContent = state.settings.shopName;
       renderCurrentViews();
     }
@@ -1151,12 +1184,13 @@
       if (tabName === 'revenue') renderRevenueTab();
       if (tabName === 'settings') renderSettingsTab();
       if (tabName === 'tables') renderTables();
-      lucide.createIcons();
+      if (document.querySelector('[data-lucide]')) lucide.createIcons();
     }
 
     function openModal(id) {
-      document.getElementById(id).classList.remove('hidden');
-      lucide.createIcons();
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      if (el.querySelector('[data-lucide]')) lucide.createIcons();
     }
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
@@ -1272,16 +1306,19 @@
       lucide.createIcons();
     }
 
-    async function startTable(id) {
+    function startTable(id) {
       const table = state.tables.find(t => t.id === id);
-      if (!table) return;
-      try {
-        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(id)}/start`, { method: 'POST' });
-        applyNewState(nextState);
-        showToast(`Đã bắt đầu tính giờ cho ${table.name}!`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!table || table.status === 'playing') return;
+      // Cập nhật tức thì trên màn hình (0ms)
+      table.status = 'playing';
+      table.startTime = Date.now();
+      table.orders = [];
+      table.discountVal = 0;
+      table.discountType = 'vnd';
+      table.note = '';
+      renderTables();
+      showToast(`Đã bắt đầu tính giờ cho ${table.name}!`);
+      enqueueTableSync(() => apiRequest(`/api/tables/${encodeURIComponent(id)}/start`, { method: 'POST' }));
     }
 
     async function deleteTable(id) {
@@ -1326,22 +1363,20 @@
       openModal('edit-rate-modal');
     }
 
-    async function submitQuickRateEdit(e) {
+    function submitQuickRateEdit(e) {
       e.preventDefault();
       const table = state.tables.find(t => t.id === editRateTableId);
       if (!table) return;
+      const targetId = editRateTableId;
       const rate = Math.max(0, Number(document.getElementById('er-rate-input').value) || 0);
-      try {
-        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(editRateTableId)}/rate`, {
-          method: 'PATCH',
-          body: JSON.stringify({ rate }),
-        });
-        applyNewState(nextState);
-        closeModal('edit-rate-modal');
-        showToast(`Đã cập nhật giá ${table.name}: ${formatVND(rate)}/giờ`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      table.rate = rate;
+      closeModal('edit-rate-modal');
+      renderTables();
+      showToast(`Đã cập nhật giá ${table.name}: ${formatVND(rate)}/giờ`);
+      enqueueTableSync(() => apiRequest(`/api/tables/${encodeURIComponent(targetId)}/rate`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rate }),
+      }));
     }
 
     function openTableDetail(tableId) {
@@ -1387,30 +1422,40 @@
       `).join('');
     }
 
-    async function addDrinkToTable(menuId) {
-      if (!activeTableId) return;
-      try {
-        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(activeTableId)}/orders`, {
-          method: 'POST',
-          body: JSON.stringify({ menuId }),
-        });
-        applyNewState(nextState);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function addDrinkToTable(menuId) {
+      const table = state.tables.find(t => t.id === activeTableId);
+      const item = state.menu.find(m => m.id === menuId);
+      if (!table || !item) return;
+      const tableId = activeTableId;
+      // Cập nhật tức thì vào giỏ món của bàn
+      const existing = table.orders.find(o => o.id === menuId);
+      if (existing) existing.qty += 1;
+      else table.orders.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+      renderModalOrderItems();
+      updateModalTotals();
+      renderTables();
+      enqueueTableSync(() => apiRequest(`/api/tables/${encodeURIComponent(tableId)}/orders`, {
+        method: 'POST',
+        body: JSON.stringify({ menuId }),
+      }));
     }
 
-    async function changeOrderQty(menuId, delta) {
-      if (!activeTableId) return;
-      try {
-        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(activeTableId)}/orders/${encodeURIComponent(menuId)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ delta }),
-        });
-        applyNewState(nextState);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function changeOrderQty(menuId, delta) {
+      const table = state.tables.find(t => t.id === activeTableId);
+      if (!table) return;
+      const idx = table.orders.findIndex(o => o.id === menuId);
+      if (idx === -1) return;
+      const tableId = activeTableId;
+      // Cập nhật tức thì số lượng
+      table.orders[idx].qty += delta;
+      if (table.orders[idx].qty <= 0) table.orders.splice(idx, 1);
+      renderModalOrderItems();
+      updateModalTotals();
+      renderTables();
+      enqueueTableSync(() => apiRequest(`/api/tables/${encodeURIComponent(tableId)}/orders/${encodeURIComponent(menuId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ delta }),
+      }));
     }
 
     function renderModalOrderItems() {
@@ -1435,20 +1480,19 @@
       `).join('');
     }
 
-    async function saveTableRateFromModal() {
+    function saveTableRateFromModal() {
       const table = state.tables.find(t => t.id === activeTableId);
       if (!table) return;
+      const tableId = activeTableId;
       const rate = Math.max(0, Number(document.getElementById('modal-rate-input').value) || 0);
-      try {
-        const nextState = await apiRequest(`/api/tables/${encodeURIComponent(activeTableId)}/rate`, {
-          method: 'PATCH',
-          body: JSON.stringify({ rate }),
-        });
-        applyNewState(nextState);
-        showToast(`Đã cập nhật giá ${table.name}: ${formatVND(rate)}/giờ`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      table.rate = rate;
+      updateModalTotals();
+      renderTables();
+      showToast(`Đã cập nhật giá ${table.name}: ${formatVND(rate)}/giờ`);
+      enqueueTableSync(() => apiRequest(`/api/tables/${encodeURIComponent(tableId)}/rate`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rate }),
+      }));
     }
 
     async function syncTableMeta(tableId, payload) {
@@ -1628,6 +1672,7 @@
       const btn = document.getElementById('btn-confirm-checkout');
       btn.disabled = true;
       try {
+        await tableSyncChain;
         const { isNew, ...payload } = pendingInvoice;
         const nextState = await apiRequest('/api/invoices/checkout', {
           method: 'POST',

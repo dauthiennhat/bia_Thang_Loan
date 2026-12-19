@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+import threading
 import time
 from typing import Optional
 
@@ -10,6 +11,11 @@ from backend.db import get_conn, tbl
 
 SESSION_TTL_MS = 30 * 24 * 3600 * 1000  # 30 ngay
 PBKDF2_ITERATIONS = 120_000
+SESSION_CACHE_TTL_SEC = 60.0
+
+# Cache phiên đăng nhập trên RAM để tránh query UserSessions lặp lại trên mỗi cú bấm
+_SESSION_CACHE: dict[str, tuple[dict, int, float]] = {}
+_SESSION_CACHE_LOCK = threading.Lock()
 
 
 def hash_password(password: str) -> str:
@@ -47,9 +53,19 @@ def create_session(shop_id: int) -> str:
 def delete_session(token: str) -> None:
     if not token:
         return
+    with _SESSION_CACHE_LOCK:
+        _SESSION_CACHE.pop(token, None)
     with get_conn() as conn:
         cur = conn.cursor()
         cur.execute(f"DELETE FROM {tbl('UserSessions')} WHERE Token = ?", (token,))
+
+
+def update_cached_username(shop_id: int, new_username: str) -> None:
+    with _SESSION_CACHE_LOCK:
+        for tok, (shop_dict, exp_ms, cached_until) in list(_SESSION_CACHE.items()):
+            if shop_dict.get("shopId") == shop_id:
+                updated = {**shop_dict, "username": new_username}
+                _SESSION_CACHE[tok] = (updated, exp_ms, cached_until)
 
 
 def extract_token(request: Request, authorization: Optional[str]) -> Optional[str]:
@@ -65,7 +81,18 @@ def get_current_shop(
     token = extract_token(request, authorization)
     if not token:
         raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để tiếp tục.")
+
     now_ms = int(time.time() * 1000)
+    now_mono = time.monotonic()
+
+    with _SESSION_CACHE_LOCK:
+        cached = _SESSION_CACHE.get(token)
+        if cached:
+            shop_dict, exp_ms, cached_until = cached
+            if now_mono < cached_until and now_ms < exp_ms:
+                return shop_dict
+            _SESSION_CACHE.pop(token, None)
+
     with get_conn(commit=False) as conn:
         cur = conn.cursor()
         cur.execute(
@@ -80,9 +107,14 @@ def get_current_shop(
         row = cur.fetchone()
         if not row or int(row[3]) < now_ms:
             raise HTTPException(status_code=401, detail="Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.")
-        return {
+        exp_ms = int(row[3])
+        shop_dict = {
             "shopId": int(row[0]),
             "username": row[1],
             "ownerName": row[2],
             "token": token,
         }
+
+    with _SESSION_CACHE_LOCK:
+        _SESSION_CACHE[token] = (shop_dict, exp_ms, now_mono + SESSION_CACHE_TTL_SEC)
+    return shop_dict
