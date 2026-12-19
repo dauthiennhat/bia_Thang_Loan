@@ -144,8 +144,6 @@
         <button type="submit" class="w-full py-3 rounded-xl bg-tiger-600 hover:bg-tiger-700 text-white font-black text-sm shadow-lg transition">
           Vào quản lý quán
         </button>
-       
-        </button>
       </form>
 
       <!-- Form Đăng ký quán mới -->
@@ -1027,11 +1025,21 @@
       const desc = document.getElementById('settings-db-desc');
       try {
         const h = await apiRequest('/api/health');
-        const label = h.engine === 'mssql' ? `SQL Server: ${h.database}` : `Cloud DB: ${h.database}`;
+        if (h.ephemeral) {
+          badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-950/90 border border-amber-300 text-[11px] font-bold text-amber-200';
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>Cảnh báo: SQLite tạm thời`;
+          if (desc) {
+            desc.textContent = 'CẢNH BÁO: App đang dùng SQLite tạm thời trên Render (chưa nối Neon PostgreSQL). Dữ liệu sẽ mất khi server khởi động lại! Hãy kiểm tra biến DATABASE_URL trên Render.';
+          }
+          return;
+        }
+        const label = h.engine === 'postgres'
+          ? `Neon DB: ${h.database}`
+          : (h.engine === 'mssql' ? `SQL Server: ${h.database}` : `Local DB: ${h.database}`);
         badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-950/60 border border-emerald-400/50 text-[11px] font-bold text-emerald-300';
         badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(label)}`;
         if (desc) {
-          desc.textContent = `Dữ liệu quán đang được lưu an toàn trên ${h.server} (${h.database}).`;
+          desc.textContent = `Dữ liệu quán đang được lưu bền vững trên ${h.engine === 'postgres' ? 'Neon PostgreSQL' : h.server} (${h.database}).`;
         }
       } catch {
         badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/80 border border-red-400/60 text-[11px] font-bold text-red-200';
@@ -1940,6 +1948,7 @@
     }
 
     async function clearInvoicesOnly() {
+      if (!confirm('Bạn có chắc muốn xóa toàn bộ lịch sử hóa đơn của quán này không? Hành động này không thể hoàn tác.')) return;
       try {
         const nextState = await apiRequest('/api/invoices', { method: 'DELETE' });
         applyNewState(nextState);
@@ -1950,6 +1959,7 @@
     }
 
     async function resetAllData() {
+      if (!confirm('CẢNH BÁO: Bạn có chắc muốn khôi phục dữ liệu mẫu ban đầu? Toàn bộ bàn, menu và hóa đơn hiện tại của quán sẽ bị xóa!')) return;
       try {
         const nextState = await apiRequest('/api/reset', { method: 'POST' });
         applyNewState(nextState);

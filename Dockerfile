@@ -10,7 +10,7 @@ COPY frontend ./frontend
 
 RUN mkdir -p /app/data
 
-ENV DB_ENGINE=sqlite
+ENV DB_ENGINE=auto
 ENV SQLITE_PATH=/app/data/bida_thang_loan.db
 ENV PORT=8000
 

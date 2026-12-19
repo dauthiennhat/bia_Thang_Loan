@@ -1,7 +1,9 @@
+import logging
 import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 try:
     import pyodbc
@@ -13,12 +15,33 @@ try:
 except ImportError:
     psycopg2 = None
 
+logger = logging.getLogger("bida.db")
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+def _sanitize_database_url(raw: str) -> str:
+    val = (raw or "").strip()
+    # Nếu người dùng copy nguyên lệnh `psql 'postgresql://...'` từ Neon
+    if val.lower().startswith("psql "):
+        val = val[5:].strip()
+    # Xóa dấu nháy đơn hoặc nháy kép bao quanh nếu lỡ dán dư
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        val = val[1:-1].strip()
+    if val.startswith("postgres://"):
+        val = val.replace("postgres://", "postgresql://", 1)
+    return val
+
+
+def _strip_channel_binding(url: str) -> str:
+    parsed = urlparse(url)
+    pairs = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k.lower() != "channel_binding"]
+    return urlunparse(parsed._replace(query=urlencode(pairs)))
+
+
+DATABASE_URL = _sanitize_database_url(os.getenv("DATABASE_URL", ""))
+IS_RENDER = os.getenv("RENDER", "").strip().lower() == "true" or bool(os.getenv("RENDER_SERVICE_ID", "").strip())
 
 SQL_SERVER = os.getenv("SQL_SERVER", r"localhost\SQLEXPRESS")
 SQL_DATABASE = os.getenv("SQL_DATABASE", "BidaThangLoanDB")
@@ -38,10 +61,16 @@ def _mssql_conn_str() -> str:
 
 
 def _detect_engine() -> str:
-    # Ưu tiên Neon / PostgreSQL nếu có biến DATABASE_URL
-    if DATABASE_URL.startswith("postgresql://") and psycopg2 is not None:
+    # 1. Ưu tiên Neon / PostgreSQL nếu có biến DATABASE_URL
+    if DATABASE_URL.startswith("postgresql://"):
+        if psycopg2 is None:
+            raise RuntimeError("Đã có DATABASE_URL nhưng thiếu thư viện psycopg2-binary!")
         return "postgres"
-    if REQUESTED_ENGINE in ("postgres", "postgresql") and DATABASE_URL:
+    if REQUESTED_ENGINE in ("postgres", "postgresql"):
+        if not DATABASE_URL:
+            raise RuntimeError("DB_ENGINE=postgres nhưng chưa cấu hình biến DATABASE_URL!")
+        if psycopg2 is None:
+            raise RuntimeError("Thiếu thư viện psycopg2-binary!")
         return "postgres"
     if REQUESTED_ENGINE in ("mssql", "sqlite"):
         return REQUESTED_ENGINE
@@ -58,6 +87,18 @@ def _detect_engine() -> str:
 
 
 ACTIVE_ENGINE = _detect_engine()
+IS_EPHEMERAL_SQLITE = IS_RENDER and ACTIVE_ENGINE == "sqlite"
+
+
+def _connect_postgres():
+    try:
+        return psycopg2.connect(DATABASE_URL, connect_timeout=10)
+    except Exception as exc:
+        if "channel_binding" in str(exc).lower() and "channel_binding" in DATABASE_URL.lower():
+            clean_url = _strip_channel_binding(DATABASE_URL)
+            logger.warning("[DB] Retrying PostgreSQL connection without channel_binding parameter.")
+            return psycopg2.connect(clean_url, connect_timeout=10)
+        raise
 
 
 def tbl(name: str) -> str:
@@ -99,7 +140,7 @@ class _PgConnWrapper:
 
 
 def _init_postgres_schema():
-    conn = psycopg2.connect(DATABASE_URL)
+    conn = _connect_postgres()
     try:
         cur = conn.cursor()
         cur.execute(
@@ -318,7 +359,7 @@ def _init_sqlite_schema():
 @contextmanager
 def get_conn(commit: bool = True):
     if ACTIVE_ENGINE == "postgres":
-        conn = _PgConnWrapper(psycopg2.connect(DATABASE_URL))
+        conn = _PgConnWrapper(_connect_postgres())
     elif ACTIVE_ENGINE == "mssql":
         conn = pyodbc.connect(_mssql_conn_str(), autocommit=False)
     else:
@@ -364,6 +405,7 @@ def check_health() -> dict:
             return {
                 "ok": True,
                 "engine": "postgres",
+                "persistent": True,
                 "server": row[0],
                 "database": row[1],
             }
@@ -373,6 +415,7 @@ def check_health() -> dict:
             return {
                 "ok": True,
                 "engine": "mssql",
+                "persistent": True,
                 "server": row[0],
                 "database": row[1],
             }
@@ -381,12 +424,23 @@ def check_health() -> dict:
         return {
             "ok": True,
             "engine": "sqlite",
+            "persistent": not IS_EPHEMERAL_SQLITE,
+            "ephemeral": IS_EPHEMERAL_SQLITE,
             "server": f"SQLite {row[0]}",
             "database": SQLITE_PATH.name,
         }
 
 
 def init_database():
+    print(
+        f"[DB] ACTIVE_ENGINE={ACTIVE_ENGINE} | IS_RENDER={IS_RENDER} | "
+        f"HAS_DATABASE_URL={bool(DATABASE_URL)}"
+    )
+    if IS_EPHEMERAL_SQLITE:
+        print(
+            "[DB] CANH BAO: Dang chay SQLite tam thoi tren Render vi chua co DATABASE_URL hop le! "
+            "Du lieu se bi reset ve mac dinh moi khi server ngu/restart!"
+        )
     if ACTIVE_ENGINE == "postgres":
         _init_postgres_schema()
     elif ACTIVE_ENGINE == "sqlite":

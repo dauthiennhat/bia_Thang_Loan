@@ -152,9 +152,20 @@ def seed_shop_data(
 def ensure_default_shop():
     with get_conn() as conn:
         cur = conn.cursor()
-        cur.execute(f"SELECT Id, PasswordHash FROM {tbl('Shops')} WHERE Username = ?", ("thangloan",))
-        row = cur.fetchone()
-        if not row:
+        # Nâng cấp mật khẩu PLAIN_INIT nếu còn từ bản cũ
+        cur.execute(f"SELECT Id, PasswordHash FROM {tbl('Shops')} WHERE PasswordHash LIKE ?", ("PLAIN_INIT:%",))
+        for r in cur.fetchall():
+            raw_pw = str(r[1]).split("PLAIN_INIT:", 1)[1]
+            cur.execute(
+                f"UPDATE {tbl('Shops')} SET PasswordHash = ? WHERE Id = ?",
+                (hash_password(raw_pw), int(r[0])),
+            )
+
+        # Chỉ tạo quán mẫu lần đầu tiên khi bảng Shops hoàn toàn trống
+        # (tránh tạo lại quán mặc định nếu chủ quán đã đổi tên đăng nhập)
+        cur.execute(f"SELECT COUNT(*) FROM {tbl('Shops')}")
+        shop_count = int(cur.fetchone()[0])
+        if shop_count == 0:
             shop_id = insert_returning_id(
                 cur,
                 "Shops",
@@ -169,11 +180,4 @@ def ensure_default_shop():
                 address="Số 168 Đường Lớn, Thị xã Từ Sơn, Bắc Ninh",
                 default_rate=60000,
                 include_sample_activity=True,
-            )
-        elif str(row[1]).startswith("PLAIN_INIT:"):
-            # Upgrade initial migrated password to PBKDF2 hash
-            raw_pw = str(row[1]).split("PLAIN_INIT:", 1)[1]
-            cur.execute(
-                f"UPDATE {tbl('Shops')} SET PasswordHash = ? WHERE Id = ?",
-                (hash_password(raw_pw), int(row[0])),
             )

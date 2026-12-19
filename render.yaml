@@ -6,7 +6,7 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
     envVars:
+      - key: DATABASE_URL
+        sync: false
       - key: DB_ENGINE
-        value: sqlite
-      - key: SQLITE_PATH
-        value: /opt/render/project/src/data/bida_thang_loan.db
+        value: auto
